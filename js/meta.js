@@ -1,5 +1,8 @@
-// Сохранение и постройки бункера.
-const KEY = 'apocblocks.save.v1';
+// Сохранение (3 слота) и постройки бункера.
+const OLD_KEY = 'apocblocks.save.v1'; // до слотов — переносится в слот 1
+const META_KEY = 'apocblocks.meta';
+const slotKey = n => `apocblocks.slot.${n}`;
+export const SLOTS = 3;
 
 export const MODULES = [
   { id: 'shield', name: 'Свинцовая обшивка',      desc: 'Радиация выжигает меньше клеток',          icon: 'radiation' },
@@ -12,20 +15,34 @@ export const COSTS = [150, 350, 700];
 export const MAX_LVL = 3;
 
 export function defaults() {
-  return { res: 0, mission: 0, modules: { shield: 0, stab: 0, drain: 0, net: 0, anchor: 0 }, muted: false, best: 0, pure: true, tutorialSeen: false, tutorialRewarded: false };
+  return { res: 0, mission: 0, modules: { shield: 0, stab: 0, drain: 0, net: 0, anchor: 0 }, best: 0, pure: true, tutorialRewarded: false };
 }
 
-export function load() {
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY));
-    if (s) { const d = defaults(); return { ...d, ...s, modules: { ...d.modules, ...(s.modules || {}) } }; }
-  } catch (e) { /* хранилище недоступно */ }
-  return defaults();
-}
+function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* хранилище недоступно */ } }
 
-export function save(s) {
-  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* хранилище недоступно */ }
+// Общие настройки: текущий слот, звук, видел ли игрок приветствие.
+export function loadMeta() {
+  let m = read(META_KEY);
+  if (!m) {
+    m = { current: 1, muted: false, tutorialSeen: false };
+    const old = read(OLD_KEY);
+    if (old) { write(slotKey(1), old); m.muted = !!old.muted; m.tutorialSeen = !!old.tutorialSeen; }
+    write(META_KEY, m);
+  }
+  return { current: 1, muted: false, tutorialSeen: false, ...m };
 }
+export function saveMeta(m) { write(META_KEY, m); }
+
+// null — слот пуст.
+export function loadSlot(n) {
+  const s = read(slotKey(n));
+  if (!s) return null;
+  const d = defaults();
+  return { ...d, ...s, modules: { ...d.modules, ...(s.modules || {}) } };
+}
+export function saveSlot(n, s) { s.updated = Date.now(); write(slotKey(n), s); }
+export function clearSlot(n) { try { localStorage.removeItem(slotKey(n)); } catch (e) { /* хранилище недоступно */ } }
 
 export function readiness(s) {
   const sum = MODULES.reduce((a, m) => a + s.modules[m.id], 0);

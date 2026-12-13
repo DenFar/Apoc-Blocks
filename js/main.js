@@ -10,8 +10,9 @@ import { ICONS, dogSVG } from './icons.js';
 const $ = s => document.querySelector(s);
 const DEBUG = new URLSearchParams(location.search).has('debug');
 
-let save = M.load();
-setMuted(save.muted);
+let meta = M.loadMeta();
+let save = M.loadSlot(meta.current) || M.defaults();
+setMuted(meta.muted);
 let game = null;
 
 // Иконки на кнопках управления
@@ -100,10 +101,11 @@ function show(html, bind) {
 function hide() { overlay.classList.add('hidden'); overlay.innerHTML = ''; }
 const on = (sel, fn) => { const el = overlay.querySelector(sel); if (el) el.addEventListener('click', fn); };
 
-function persist() { M.save(save); }
+function persist() { M.saveSlot(meta.current, save); }
+function persistMeta() { M.saveMeta(meta); }
 
 function showMenu() {
-  if (!save.tutorialSeen) return showWelcome();
+  if (!meta.tutorialSeen) return showWelcome();
   game = null;
   document.body.classList.remove('tutorial');
   tip();
@@ -132,8 +134,9 @@ function showMenu() {
     ${notice}
     <button class="btn big" id="bPlay">Миссия ${save.mission + 1}</button>
     <button class="btn" id="bBunker">Строить бункер</button>
+    <button class="btn small" id="bSlots">Игра ${meta.current} из ${M.SLOTS} · сменить или начать заново</button>
     <div class="row">
-      <button class="btn small" id="bSound">${save.muted ? 'Звук: выкл' : 'Звук: вкл'}</button>
+      <button class="btn small" id="bSound">${meta.muted ? 'Звук: выкл' : 'Звук: вкл'}</button>
       <button class="btn small" id="bHelp">Как играть</button>
       <button class="btn small" id="bTut">Обучение</button>
     </div>
@@ -143,8 +146,67 @@ function showMenu() {
     on('#bBunker', showBunker);
     on('#bHelp', showHelp);
     on('#bTut', startTutorial);
-    on('#bSound', () => { save.muted = !save.muted; setMuted(save.muted); persist(); showMenu(); });
+    on('#bSound', () => { meta.muted = !meta.muted; setMuted(meta.muted); persistMeta(); showMenu(); });
+    on('#bSlots', showSlots);
   });
+}
+
+function slotSummary(s) {
+  const pct = Math.round(M.readiness(s) * 100);
+  const date = s.updated ? new Date(s.updated).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) : '';
+  return `Миссия ${s.mission + 1} · бункер ${pct}% · ресурсы ${s.res}${date ? ' · ' + date : ''}`;
+}
+
+function showSlots() {
+  const cards = Array.from({ length: M.SLOTS }, (_, i) => {
+    const n = i + 1, s = M.loadSlot(n), cur = n === meta.current;
+    return `<div class="slot ${cur ? 'cur' : ''}">
+      <div class="sl-head"><b>Игра ${n}</b>${cur ? '<span class="tag">сейчас</span>' : ''}</div>
+      <div class="sl-info">${s ? slotSummary(s) : 'Пусто'}</div>
+      <div class="row">
+        ${s && !cur ? `<button class="btn small" data-play="${n}">Продолжить</button>` : ''}
+        <button class="btn small ${s ? 'danger' : ''}" data-new="${n}">${s ? 'Начать заново' : 'Новая игра'}</button>
+      </div>
+    </div>`;
+  }).join('');
+  show(`
+    <h2>Игры</h2>
+    <div class="slots">${cards}</div>
+    <button class="btn" id="bBack">Назад</button>
+  `, () => {
+    on('#bBack', showMenu);
+    overlay.querySelectorAll('[data-play]').forEach(b => b.addEventListener('click', () => switchSlot(+b.dataset.play)));
+    overlay.querySelectorAll('[data-new]').forEach(b => b.addEventListener('click', () => {
+      const n = +b.dataset.new, s = M.loadSlot(n);
+      if (!s) return newGame(n);
+      show(`
+        <h2>Начать заново?</h2>
+        <p>Прогресс в слоте <b>«Игра ${n}»</b> будет обнулён:<br>${slotSummary(s)}.</p>
+        <p class="muted">Отменить это будет нельзя.</p>
+        <button class="btn danger" id="bYes">Да, обнулить и начать</button>
+        <button class="btn" id="bNo">Отмена</button>
+      `, () => {
+        on('#bYes', () => newGame(n));
+        on('#bNo', showSlots);
+      });
+    }));
+  });
+}
+
+function switchSlot(n) {
+  meta.current = n;
+  persistMeta();
+  save = M.loadSlot(n) || M.defaults();
+  showMenu();
+}
+
+function newGame(n) {
+  M.clearSlot(n);
+  meta.current = n;
+  persistMeta();
+  save = M.defaults();
+  persist(); // слот сразу занят, даже если игрок ещё не сыграл
+  showMenu();
 }
 
 function showHelp() {
@@ -209,8 +271,8 @@ function showWelcome() {
     <div class="muted">1–2 минуты. Потом его можно повторить из меню.</div>
     <button class="btn small" id="bSkip">Пропустить</button>
   `, () => {
-    on('#bTutStart', () => { save.tutorialSeen = true; persist(); startTutorial(); });
-    on('#bSkip', () => { save.tutorialSeen = true; persist(); showMenu(); });
+    on('#bTutStart', () => { meta.tutorialSeen = true; persistMeta(); startTutorial(); });
+    on('#bSkip', () => { meta.tutorialSeen = true; persistMeta(); showMenu(); });
   });
 }
 

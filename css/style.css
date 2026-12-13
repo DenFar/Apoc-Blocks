@@ -172,6 +172,16 @@ body.morphing .ctl [data-act=soft], body.morphing .ctl [data-act=hard] { opacity
 .maxed { font-weight: 900; color: #2e8b57; padding: 0 6px; }
 .build { min-width: 64px; }
 
+/* Слоты */
+.slots { display: flex; flex-direction: column; gap: 8px; }
+.slot { background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 10px; text-align: left; display: flex; flex-direction: column; gap: 6px; }
+.slot.cur { background: #ffe7a3; }
+.sl-head { display: flex; align-items: center; gap: 8px; font-size: 17px; }
+.sl-info { font-size: 13px; opacity: .75; }
+.slot .row { justify-content: flex-start; }
+.tag { font-size: 11px; background: var(--ink); color: var(--gold); border-radius: 8px; padding: 2px 7px; }
+.btn.danger { background: linear-gradient(#ff8a7a, #e8453c); color: #fff; text-shadow: 0 1px 0 var(--ink); }
+
 #ad { z-index: 20; background: #000; }
 .adbox { color: #fff; text-align: center; display: flex; flex-direction: column; gap: 10px; }
 .adbox b { font-size: 26px; }
