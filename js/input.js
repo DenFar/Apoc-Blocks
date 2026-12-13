@@ -2,6 +2,9 @@
 // Жесты: тап — поворот, тянуть влево/вправо — сдвиг, тянуть вниз — ускорить, резкий свайп вниз — сбросить.
 import { resumeAudio } from './audio.js';
 
+// Автоповтор при зажатии влево/вправо: задержка перед повтором и шаг повтора, мс.
+const DAS = 85, ARR = 50;
+
 export function bindInput({ getGame, fieldEl, cellSize, onPause }) {
   const live = () => { const g = getGame(); return g && g.state === 'play' ? g : null; };
   const act = {
@@ -28,7 +31,7 @@ export function bindInput({ getGame, fieldEl, cellSize, onPause }) {
       resumeAudio();
       if (a === 'soft') { setSoft(true); return; }
       act[a]();
-      if (a === 'left' || a === 'right') t1 = setTimeout(() => { t2 = setInterval(act[a], 55); }, 170);
+      if (a === 'left' || a === 'right') t1 = setTimeout(() => { t2 = setInterval(act[a], ARR); }, DAS);
     });
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) btn.addEventListener(ev, stop);
     btn.addEventListener('contextmenu', e => e.preventDefault());
@@ -71,7 +74,20 @@ export function bindInput({ getGame, fieldEl, cellSize, onPause }) {
   fieldEl.addEventListener('pointercancel', () => { st = null; });
 
   const keys = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'rotate', KeyX: 'rotate', KeyZ: 'rotate', Space: 'hard' };
+  // Свой автоповтор для стрелок: системный ждёт 300–500 мс, это слишком вязко.
+  const held = {};
+  const stopHeld = code => { if (held[code]) { clearTimeout(held[code].t1); clearInterval(held[code].t2); delete held[code]; } };
+  window.addEventListener('blur', () => Object.keys(held).forEach(stopHeld));
   window.addEventListener('keydown', e => {
+    if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+      e.preventDefault();
+      if (e.repeat || held[e.code]) return;
+      resumeAudio();
+      const a = keys[e.code];
+      act[a]();
+      held[e.code] = { t1: setTimeout(() => { if (held[e.code]) held[e.code].t2 = setInterval(act[a], ARR); }, DAS) };
+      return;
+    }
     resumeAudio();
     if (e.code === 'ArrowDown') { e.preventDefault(); setSoft(true); return; }
     if (e.code === 'KeyP' || e.code === 'Escape') { onPause(); return; }
@@ -81,5 +97,5 @@ export function bindInput({ getGame, fieldEl, cellSize, onPause }) {
     if (e.repeat && (a === 'rotate' || a === 'hard')) return;
     act[a]();
   });
-  window.addEventListener('keyup', e => { if (e.code === 'ArrowDown') setSoft(false); });
+  window.addEventListener('keyup', e => { if (e.code === 'ArrowDown') setSoft(false); stopHeld(e.code); });
 }
