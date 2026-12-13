@@ -25,7 +25,7 @@ export const COLORS = [
 // gap — минимальная пауза между катаклизмами, first — до первого, interval — множитель паузы,
 // speedup — насколько тревога ускоряет падение, boostAt — порог «катаклизмы злее».
 export const DIFF = {
-  easy:   { name: 'Легко',     score: 1,   fall: [950, 10, 12, 320], fill: 85, gap: 13, first: 15, interval: 1.35, speedup: 0.15, boostAt: 0.85 },
-  normal: { name: 'Нормально', score: 1.5, fall: [800, 14, 18, 240], fill: 65, gap: 10, first: 12, interval: 1.15, speedup: 0.25, boostAt: 0.75 },
+  easy:   { name: 'Легко',     score: 1,   fall: [950, 7, 8, 320],   fill: 85, gap: 13, first: 15, interval: 1.35, speedup: 0.1,  boostAt: 0.85 },
+  normal: { name: 'Нормально', score: 1.5, fall: [800, 10, 13, 240], fill: 65, gap: 10, first: 12, interval: 1.15, speedup: 0.18, boostAt: 0.75 },
   hard:   { name: 'Сложно',    score: 2.5, fall: [640, 20, 30, 180], fill: 50, gap: 8,  first: 9,  interval: 1,    speedup: 0.35, boostAt: 0.7 },
 };
