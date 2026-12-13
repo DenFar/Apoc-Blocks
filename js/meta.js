@@ -15,7 +15,7 @@ export const COSTS = [150, 350, 700];
 export const MAX_LVL = 3;
 
 export function defaults() {
-  return { res: 0, mission: 0, modules: { shield: 0, stab: 0, drain: 0, net: 0, anchor: 0 }, best: 0, pure: true, tutorialRewarded: false };
+  return { res: 0, mission: 0, modules: { shield: 0, stab: 0, drain: 0, net: 0, anchor: 0 }, best: 0, pure: true, tutorialRewarded: false, diff: 'normal', hardOnly: true };
 }
 
 function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
@@ -39,6 +39,7 @@ export function loadSlot(n) {
   const s = read(slotKey(n));
   if (!s) return null;
   const d = defaults();
+  if (s.hardOnly === undefined) s.hardOnly = !s.mission; // старые сохранения: миссии до сложности не в счёт
   return { ...d, ...s, modules: { ...d.modules, ...(s.modules || {}) } };
 }
 export function saveSlot(n, s) { s.updated = Date.now(); write(slotKey(n), s); }

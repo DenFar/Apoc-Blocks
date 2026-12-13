@@ -5,7 +5,8 @@ import { initAudio, resumeAudio, setMuted, sfx } from './audio.js';
 import { bindInput } from './input.js';
 import * as M from './meta.js';
 import { CAT_INFO, availableFor, newThreatFor } from './cataclysms.js';
-import { ICONS, dogSVG } from './icons.js';
+import { ICONS, dogSVG, dogSuitSVG } from './icons.js';
+import { DIFF } from './config.js';
 
 const $ = s => document.querySelector(s);
 const DEBUG = new URLSearchParams(location.search).has('debug');
@@ -40,7 +41,7 @@ function frame(now) {
     game.update(dt);
     renderer.draw(game, now / 1000);
     hud();
-    alarm(game.pressure, game.boosted);
+    alarm(game.pressure, game.boosted, game.d.boostAt);
     tip();
     document.body.classList.toggle('morphing', game.morphing);
   } else {
@@ -50,7 +51,8 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-function alarm(p, hot) {
+function alarm(p, hot, boostAt = 0.7) {
+  $('#alarm .track').style.setProperty('--boost', boostAt * 100 + '%');
   const fill = $('#alarmFill');
   fill.style.width = (p * 100).toFixed(1) + '%';
   fill.style.backgroundColor = `hsl(${Math.round(120 * (1 - p))} 85% 52%)`;
@@ -129,9 +131,12 @@ function showMenu() {
     ${dogSVG(done && save.pure)}
     ${done ? `<div class="notice done"><b>Бункер достроен!</b><br>Сейсмологи сообщают о мега-цунами… Акт II «Ковчег» — скоро.</div>` : ''}
     ${done && save.pure ? `<div class="badge"><b>Over the top!</b> Пройдено без единой помощи.</div>` : ''}
+    ${done && save.hardOnly && save.mission > 0 ? `<div class="badge brass-badge">${dogSuitSVG}<span><b>Brass balls</b><br>Весь бункер построен на «Сложно». Уважение.</span></div>` : ''}
     <div class="res"><span>Ресурсы</span><b>${save.res}</b></div>
     <div class="ready"><span>Готовность бункера: ${pct}%</span><div class="bar"><i style="width:${pct}%"></i></div></div>
     ${notice}
+    <div class="diff">${Object.entries(DIFF).map(([k, d]) => `<button class="btn small ${save.diff === k ? 'on' : ''}" data-diff="${k}">${d.name}<small>очки ×${d.score}</small></button>`).join('')}</div>
+    ${save.diff === 'hard' && save.hardOnly && !done ? '<div class="muted">Пройди весь бункер на «Сложно» — получишь кое-что латунное.</div>' : ''}
     <button class="btn big" id="bPlay">Миссия ${save.mission + 1}</button>
     <button class="btn" id="bBunker">Строить бункер</button>
     <button class="btn small" id="bSlots">Игра ${meta.current} из ${M.SLOTS} · сменить или начать заново</button>
@@ -143,6 +148,7 @@ function showMenu() {
     ${save.best ? `<div class="muted">Рекорд: ${save.best}</div>` : ''}
   `, () => {
     on('#bPlay', startMission);
+    overlay.querySelectorAll('[data-diff]').forEach(b => b.addEventListener('click', () => { save.diff = b.dataset.diff; persist(); showMenu(); }));
     on('#bBunker', showBunker);
     on('#bHelp', showHelp);
     on('#bTut', startTutorial);
@@ -290,7 +296,7 @@ function startMission() {
   resumeAudio();
   hide();
   document.body.classList.remove('tutorial');
-  game = new Game({ mission: save.mission, modules: { ...save.modules }, sfx, onEnd: r => setTimeout(() => showResult(r), 700) });
+  game = new Game({ mission: save.mission, modules: { ...save.modules }, diff: save.diff, sfx, onEnd: r => setTimeout(() => showResult(r), 700) });
   if (DEBUG) window.__game = game;
 }
 
@@ -309,19 +315,20 @@ function showResult(r) {
     }));
     return;
   }
-  const reward = Math.floor(r.score / 10);
+  const reward = Math.floor(r.raw / 10);
+  const dname = `${DIFF[r.diff].name}, очки ×${DIFF[r.diff].score}`;
   if (r.score > save.best) { save.best = r.score; persist(); }
   if (r.win) {
     show(`
       <h2>Миссия выполнена!</h2>
       <div class="score-big">${r.score}</div>
-      <div class="muted">очков · линий: ${r.lines}</div>
+      <div class="muted">очков · линий: ${r.lines} · ${dname}</div>
       <div class="row eq">
         <button class="btn" id="bTake">Забрать<br><b>+${reward}</b></button>
         <button class="btn ad" id="bX2">Реклама ×2<br><b>+${reward * 2}</b></button>
       </div>
     `, () => {
-      const take = amount => { save.res += amount; save.mission++; persist(); showMenu(); };
+      const take = amount => { save.res += amount; save.mission++; if (r.diff !== 'hard') save.hardOnly = false; persist(); showMenu(); };
       on('#bTake', () => take(reward));
       on('#bX2', () => showAd(() => { save.pure = false; take(reward * 2); }));
     });
@@ -330,7 +337,7 @@ function showResult(r) {
     show(`
       <h2>Бункер завален!</h2>
       <div class="score-big">${r.score}</div>
-      <div class="muted">очков · линий: ${r.lines} из ${game.target}</div>
+      <div class="muted">очков · линий: ${r.lines} из ${game.target} · ${dname}</div>
       ${game.capsuleUsed ? '' : `<button class="btn ad" id="bCapsule">Капсула времени<br><small>реклама · пустой стакан, очки сохраняются</small></button>`}
       <button class="btn" id="bHalf">Забрать половину: +${half}</button>
     `, () => {

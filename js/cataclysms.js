@@ -17,7 +17,6 @@ export const UNLOCK = ['quake', 'radiation', 'meteors', 'magma', 'garbage', 'ano
 export const availableFor = m => UNLOCK.slice(0, Math.min(UNLOCK.length, 2 + m));
 export const newThreatFor = m => (m >= 1 && m + 1 < UNLOCK.length ? UNLOCK[m + 1] : null);
 
-const MIN_GAP = 8;
 const rint = n => Math.floor(Math.random() * n);
 const pick = a => a[rint(a.length)];
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rint(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -260,7 +259,7 @@ export class CataclysmManager {
   constructor(g) {
     this.g = g;
     this.reset();
-    this.base = 9; // первый катаклизм — примерно через 9 с
+    this.base = g.d.first; // первый катаклизм — зависит от сложности
   }
 
   reset() {
@@ -277,10 +276,10 @@ export class CataclysmManager {
     this.marks = [];
   }
 
-  interval() { return Math.max(13, 28 - this.g.mission * 1.5) + Math.random() * 6; }
+  interval() { return (Math.max(13, 28 - this.g.mission * 1.5) + Math.random() * 6) * this.g.d.interval; }
 
   // Пауза до следующего катаклизма сжимается к 8 с по мере роста тревоги.
-  threshold() { return MIN_GAP + (this.base - MIN_GAP) * (1 - this.g.pressure); }
+  threshold() { const gap = this.g.d.gap; return gap + Math.max(0, this.base - gap) * (1 - this.g.pressure); }
 
   update(dt) {
     if (this.phase === 'idle') {

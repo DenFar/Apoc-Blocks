@@ -1,5 +1,5 @@
 // Одна партия (миссия): стакан, падающая фигура, очки, катаклизмы.
-import { W, H, HIDDEN, HT } from './config.js';
+import { W, H, HIDDEN, HT, DIFF } from './config.js';
 import * as B from './board.js';
 import { SHAPES, rotateCW, bounds, normalize, Randomizer } from './pieces.js';
 import { CataclysmManager } from './cataclysms.js';
@@ -8,13 +8,14 @@ import { Tutorial } from './tutorial.js';
 const KICKS = [[0, 0], [-1, 0], [1, 0], [0, -1], [-2, 0], [2, 0]];
 const LOCK_DELAY = 0.5;
 const LINE_POINTS = [0, 100, 300, 600, 1000, 1500];
-export const PRESSURE_FILL_SEC = 50;   // от нуля до максимума без линий
-export const PRESSURE_BOOST = 0.7;     // выше — катаклизмы получают +1 к силе
 const RELIEF = 0.25, RELIEF_X2 = 0.12; // сколько снимает одна линия (обычная / под ×2)
 
 export class Game {
-  constructor({ mission = 0, modules = {}, sfx = () => {}, onEnd = () => {}, tutorial = false } = {}) {
+  constructor({ mission = 0, modules = {}, sfx = () => {}, onEnd = () => {}, tutorial = false, diff = 'normal' } = {}) {
     this.mission = mission;
+    this.diff = DIFF[diff] ? diff : 'normal';
+    this.d = DIFF[this.diff];
+    this.raw = 0; // очки без множителя сложности — из них считаются ресурсы
     this.isTutorial = tutorial;
     this.mods = modules;
     this.sfx = sfx;
@@ -55,12 +56,20 @@ export class Game {
   get multActive() { return this.cat.phase === 'active' || this.time < this.multUntil; }
   freeRows() { return B.freeRows(this.grid); }
 
-  get boosted() { return this.pressure >= PRESSURE_BOOST; }
+  get boosted() { return this.pressure >= this.d.boostAt; }
+
+  addScore(pts) {
+    this.raw += pts;
+    const shown = Math.round(pts * this.d.score);
+    this.score += shown;
+    return shown;
+  }
 
   fallInterval() {
     if (this.isTutorial) return this.softDrop ? 45 : 900;
-    const byProgress = Math.max(180, 640 - this.lines * 20 - this.mission * 30);
-    const base = Math.max(140, byProgress * (1 - 0.35 * this.pressure));
+    const [start, perLine, perMission, min] = this.d.fall;
+    const byProgress = Math.max(min, start - this.lines * perLine - this.mission * perMission);
+    const base = Math.max(140, byProgress * (1 - this.d.speedup * this.pressure));
     return this.softDrop ? Math.min(base, 45) : base;
   }
 
@@ -150,7 +159,7 @@ export class Game {
     if (!this.piece || this.morphing || this.grounded()) return;
     this.piece.y++;
     this.piece.dropped = true;
-    this.score += 1;
+    this.addScore(1);
     this.lockTimer = 0;
   }
 
@@ -159,7 +168,7 @@ export class Game {
     if (!p || this.morphing) return; // живой бетон капризен: пока фигура перестраивается, вниз не уронить
     let d = 0;
     while (!this.pieceCollides(0, 1)) { p.y++; d++; }
-    this.score += d * 2;
+    this.addScore(d * 2);
     this.sfx('drop');
     this.shake = Math.max(this.shake, 0.25);
     for (const [cx, cy] of p.cells) this.burst(p.x + cx + 0.5, p.y + cy + 1, '#cfc6b8', 2);
@@ -201,8 +210,7 @@ export class Game {
     for (const r of rows) for (let x = 0; x < W; x++) this.burst(x + 0.5, r + 0.5, this.grid[r][x], 3);
     B.removeRows(this.grid, rows);
     const mult = this.multActive ? 2 : 1;
-    const pts = LINE_POINTS[Math.min(n, 5)] * mult;
-    this.score += pts;
+    const pts = this.addScore(LINE_POINTS[Math.min(n, 5)] * mult);
     this.lines += n;
     this.pressure = Math.max(0, this.pressure - n * (mult > 1 ? RELIEF_X2 : RELIEF));
     const cy = rows.reduce((a, b) => a + b, 0) / n + 0.5;
@@ -224,7 +232,7 @@ export class Game {
     this.state = 'won';
     this.piece = null;
     this.sfx('win');
-    this.onEnd({ win: true, score: this.score, lines: this.lines, tutorial: this.isTutorial });
+    this.onEnd({ win: true, score: this.score, raw: this.raw, lines: this.lines, diff: this.diff, tutorial: this.isTutorial });
   }
 
   gameOver() {
@@ -240,7 +248,7 @@ export class Game {
     this.state = 'over';
     this.sfx('over');
     this.shake = 0.6;
-    this.onEnd({ win: false, score: this.score, lines: this.lines });
+    this.onEnd({ win: false, score: this.score, raw: this.raw, lines: this.lines, diff: this.diff });
   }
 
   // Капсула времени: пустой стакан, очки и линии сохраняются.
@@ -346,7 +354,7 @@ export class Game {
     }
     if (this.state !== 'play') return;
     this.time += dt;
-    if (!this.tut) this.pressure = Math.min(1, this.pressure + dt / PRESSURE_FILL_SEC);
+    if (!this.tut) this.pressure = Math.min(1, this.pressure + dt / this.d.fill);
     this.cat.update(dt);
     this.tut?.update(dt);
     if (this.state !== 'play') return;
@@ -378,7 +386,7 @@ export class Game {
         if (this.grounded()) break;
         p.y++;
         this.lockTimer = 0;
-        if (this.softDrop) { this.score += 1; p.dropped = true; }
+        if (this.softDrop) { this.addScore(1); p.dropped = true; }
       }
     }
   }

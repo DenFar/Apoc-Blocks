@@ -16,6 +16,31 @@ export const ICONS = {
   pause: `<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1.5" fill="currentColor"/></svg>`,
 };
 
+// Такса в деловом костюме держит в зубах два латунных шара (ачивка «Brass balls»). Оригинальный рисунок.
+export const dogSuitSVG = `<svg class="dog" viewBox="0 0 230 140" aria-hidden="true">
+  <path d="M34 66 Q12 60 8 40" stroke="${INK}" stroke-width="11" fill="none" stroke-linecap="round"/>
+  <path d="M34 66 Q12 60 8 40" stroke="#a0562a" stroke-width="5" fill="none" stroke-linecap="round"/>
+  ${[40, 62, 122, 142].map(x => `<rect x="${x}" y="80" width="14" height="26" rx="6" fill="#2d3040" stroke="${INK}" stroke-width="4"/><rect x="${x - 2}" y="100" width="18" height="8" rx="4" fill="#111" stroke="${INK}" stroke-width="2"/>`).join('')}
+  <rect x="28" y="50" width="138" height="42" rx="21" fill="#3a3d4f" stroke="${INK}" stroke-width="4"/>
+  <path d="M60 52 L60 90 M100 52 L100 90" stroke="#4a4e63" stroke-width="2"/>
+  <path d="M120 60 l16 0 l-2 6 l-12 0 Z" fill="#fff" stroke="${INK}" stroke-width="1.5"/>
+  <path d="M146 52 L166 52 L160 80 Z" fill="#fff" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M154 54 L159 54 L161 74 L156 80 L152 74 Z" fill="#8b1e2d" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M146 52 L156 64 L140 70 Z M166 52 L158 64 L170 68 Z" fill="#2d3040" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
+  <ellipse cx="172" cy="46" rx="27" ry="23" fill="#a0562a" stroke="${INK}" stroke-width="4"/>
+  <ellipse cx="200" cy="56" rx="20" ry="12" fill="#a0562a" stroke="${INK}" stroke-width="4"/>
+  <circle cx="217" cy="52" r="6" fill="${INK}"/>
+  <path d="M174 40 l12 -2" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="180" cy="44" r="4" fill="${INK}"/>
+  <path d="M158 34 Q144 48 152 70 Q162 66 166 46 Z" fill="#6e3516" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M202 66 L194 112 M208 66 L216 112" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M196 64 Q205 70 212 64" stroke="${INK}" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <circle cx="192" cy="122" r="11" fill="#d4a017" stroke="${INK}" stroke-width="3"/>
+  <circle cx="217" cy="122" r="11" fill="#d4a017" stroke="${INK}" stroke-width="3"/>
+  <ellipse cx="188" cy="117" rx="3.5" ry="2" fill="#fff3b0" transform="rotate(-30 188 117)"/>
+  <ellipse cx="213" cy="117" rx="3.5" ry="2" fill="#fff3b0" transform="rotate(-30 213 117)"/>
+</svg>`;
+
 // Такса-талисман (оригинальный рисунок). capBack — кепка козырьком назад.
 export function dogSVG(capBack = false, cls = 'dog') {
   const cap = capBack

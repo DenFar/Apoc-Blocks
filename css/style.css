@@ -38,7 +38,7 @@ html, body {
 #alarm { flex: 0 0 100%; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
 #alarm > span { opacity: .7; }
 #alarm .track { position: relative; flex: 1; height: 12px; border: 2px solid var(--ink); border-radius: 7px; background: rgba(255,255,255,.12); overflow: hidden; }
-#alarm .track::after { content: ""; position: absolute; left: 70%; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,.55); }
+#alarm .track::after { content: ""; position: absolute; left: var(--boost, 70%); top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,.55); }
 #alarm i { display: block; height: 100%; width: 0; border-radius: 5px; transition: width .25s linear, background-color .25s; }
 #alarm em { font-style: normal; font-weight: 800; color: #ff5a32; visibility: hidden; text-transform: none; letter-spacing: 0; font-size: 12px; }
 #alarm.hot em { visibility: visible; animation: blink .4s infinite alternate; }
@@ -128,6 +128,7 @@ body.morphing .ctl [data-act=soft], body.morphing .ctl [data-act=hard] { opacity
   display: flex; flex-direction: column; gap: 10px;
   animation: pop .25s ease-out;
 }
+.panel > * { flex-shrink: 0; }
 @keyframes pop { from { transform: scale(.9); opacity: 0; } }
 .panel h2 { margin: 0; font-size: 26px; font-weight: 900; }
 .title { margin: 0; font-size: 30px; line-height: .95; font-weight: 900; letter-spacing: .02em; }
@@ -171,6 +172,14 @@ body.morphing .ctl [data-act=soft], body.morphing .ctl [data-act=hard] { opacity
 .pips i.on { background: #6bcb77; }
 .maxed { font-weight: 900; color: #2e8b57; padding: 0 6px; }
 .build { min-width: 64px; }
+
+/* Сложность */
+.diff { display: flex; gap: 6px; }
+.diff .btn { flex: 1; padding: 7px 4px; font-size: 14px; display: flex; flex-direction: column; align-items: center; }
+.diff .btn small { font-size: 11px; opacity: .7; }
+.diff .btn.on { background: var(--ink); color: var(--gold); box-shadow: 0 2px 0 #000; }
+.brass-badge { display: flex; flex-direction: column; align-items: center; gap: 4px; background: linear-gradient(#fff3b0, #e8c25a); color: var(--ink); border: 3px solid var(--ink); }
+.brass-badge .dog { width: 150px; margin: 0; }
 
 /* Слоты */
 .slots { display: flex; flex-direction: column; gap: 8px; }
