@@ -16,6 +16,7 @@ export const UNLOCK = ['quake', 'radiation', 'meteors', 'magma', 'garbage'];
 export const availableFor = m => UNLOCK.slice(0, Math.min(UNLOCK.length, 2 + m));
 export const newThreatFor = m => (m >= 1 && m + 1 < UNLOCK.length ? UNLOCK[m + 1] : null);
 
+const MIN_GAP = 8;
 const rint = n => Math.floor(Math.random() * n);
 const pick = a => a[rint(a.length)];
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rint(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -88,7 +89,7 @@ const DEFS = {
     begin(g, m) {
       const l = g.lvl('stab');
       m.data.times = l >= 2 ? [0.6] : [0.5, 1.5];
-      m.data.rows = [3, 2, 2, 1][l];
+      m.data.rows = [3, 2, 2, 1][l] + (m.boost ? 1 : 0);
       m.data.i = 0;
       g.sfx('quake');
     },
@@ -106,7 +107,7 @@ const DEFS = {
     warnUpdate(g, m, dt) { if (Math.random() < (1.5 + (4 - m.t) * 5) * dt) g.sfx('geiger'); },
     begin(g, m) {
       const l = g.lvl('shield');
-      m.data.hits = [4, 3, 2, 1][l] + (g.mission >= 4 ? 1 : 0);
+      m.data.hits = [4, 3, 2, 1][l] + (g.mission >= 4 ? 1 : 0) + (m.boost ? 2 : 0);
       m.data.next = 0.25;
       m.data.pieceHit = Math.random() < 0.35;
       m.data.doneAt = null;
@@ -137,7 +138,7 @@ const DEFS = {
     warnUpdate(g, m, dt) { if (Math.random() < 3 * dt) g.sfx('bubble'); },
     begin(g, m) {
       const l = g.lvl('drain');
-      m.data.rows = [3, 2, 2, 1][l];
+      m.data.rows = Math.min(4, [3, 2, 2, 1][l] + (m.boost ? 1 : 0));
       m.data.hold = [8, 7, 6, 5][l];
       m.data.burnT = null;
       g.sfx('lava');
@@ -170,7 +171,7 @@ const DEFS = {
     warnUpdate(g, m, dt) { g.shake = Math.max(g.shake, 0.06); if (Math.random() < 2 * dt) g.sfx('creak'); },
     begin(g, m) {
       const l = g.lvl('drain');
-      m.data.n = [2, 2, 1, 1][l];
+      m.data.n = [2, 2, 1, 1][l] + (m.boost ? 1 : 0);
       m.data.done = 0;
       m.data.gap = rint(W);
     },
@@ -195,7 +196,7 @@ const DEFS = {
     safe: f => f >= 4,
     warnStart(g, m) {
       const l = g.lvl('net');
-      const n = Math.min(5, [4, 3, 2, 1][l] + Math.floor(g.mission / 3));
+      const n = Math.min(6, [4, 3, 2, 1][l] + Math.floor(g.mission / 3) + (m.boost ? 1 : 0));
       const shapes = [[[0, 0]], [[0, 0], [1, 0]], [[0, 0], [0, 1]], [[0, 0], [1, 0], [2, 0]], [[0, 0], [0, 1], [1, 1]], [[0, 0], [1, 0], [0, 1]]];
       m.meteors = [];
       const cols = new Set();
@@ -242,14 +243,16 @@ export class CataclysmManager {
   constructor(g) {
     this.g = g;
     this.reset();
-    this.timer = 15;
+    this.base = 15; // первый катаклизм — не раньше, чем через 15 с спокойной игры
   }
 
   reset() {
     this.phase = 'idle';
     this.cur = null;
     this.curId = null;
-    this.timer = 10;
+    this.wait = 0;
+    this.base = 10;
+    this.boost = false;
     this.t = 0;
     this.data = {};
     this.magma = 0;
@@ -259,10 +262,13 @@ export class CataclysmManager {
 
   interval() { return Math.max(13, 28 - this.g.mission * 1.5) + Math.random() * 6; }
 
+  // Пауза до следующего катаклизма сжимается к 8 с по мере роста тревоги.
+  threshold() { return MIN_GAP + (this.base - MIN_GAP) * (1 - this.g.pressure); }
+
   update(dt) {
     if (this.phase === 'idle') {
-      this.timer -= dt;
-      if (this.timer <= 0) this.pick();
+      this.wait += dt;
+      if (this.wait >= this.threshold()) this.pick();
     } else if (this.phase === 'warn') {
       this.t -= dt;
       this.cur.warnUpdate?.(this.g, this, dt);
@@ -282,7 +288,7 @@ export class CataclysmManager {
     let id = forced;
     if (!id) {
       const list = availableFor(this.g.mission).filter(k => k !== this.last && DEFS[k].safe(free));
-      if (!list.length) { this.timer = 3; return; } // стакан почти полон — не добиваем игрока
+      if (!list.length) { this.wait = Math.max(0, this.threshold() - 3); return; } // стакан почти полон — не добиваем игрока
       id = pick(list);
     }
     this.curId = id;
@@ -290,6 +296,7 @@ export class CataclysmManager {
     this.phase = 'warn';
     this.t = this.cur.warn;
     this.data = {};
+    this.boost = this.g.boosted;
     this.g.sfx('alarm');
     this.cur.warnStart?.(this.g, this);
   }
@@ -303,7 +310,8 @@ export class CataclysmManager {
     this.curId = null;
     this.magma = 0;
     this.marks = [];
-    this.timer = this.interval();
+    this.wait = 0;
+    this.base = this.interval();
   }
 
   force(id) { if (this.phase === 'idle') this.pick(id); }

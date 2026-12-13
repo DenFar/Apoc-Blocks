@@ -39,6 +39,7 @@ function frame(now) {
     game.update(dt);
     renderer.draw(game, now / 1000);
     hud();
+    alarm(game.pressure, game.boosted);
   } else {
     renderer.drawIdle(now / 1000);
   }
@@ -46,10 +47,17 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
+function alarm(p, hot) {
+  const fill = $('#alarmFill');
+  fill.style.width = (p * 100).toFixed(1) + '%';
+  fill.style.backgroundColor = `hsl(${Math.round(120 * (1 - p))} 85% 52%)`;
+  $('#alarm').classList.toggle('hot', !!hot);
+}
+
 let lastHud = '';
 function hud() {
   const g = game;
-  const key = [g.score, g.lines, g.target, g.multActive, g.queue.join(), g.cat.phase, g.cat.curId, Math.ceil(g.cat.t)].join('|');
+  const key = [g.score, g.lines, g.target, g.multActive, g.queue.join(), g.cat.phase, g.cat.curId, g.cat.boost, Math.ceil(g.cat.t)].join('|');
   if (key === lastHud) return;
   lastHud = key;
   $('#score').textContent = g.score;
@@ -59,12 +67,13 @@ function hud() {
   const m = g.cat, bn = $('#banner');
   if (m.phase === 'idle' || !m.curId) { bn.classList.add('hidden'); return; }
   const info = CAT_INFO[m.curId];
+  const boost = m.boost ? '<span class="boost">усилено</span>' : '';
   bn.classList.remove('hidden');
   bn.style.setProperty('--c', info.color);
   bn.classList.toggle('active', m.phase === 'active');
   bn.innerHTML = m.phase === 'warn'
-    ? `<span class="bi">${ICONS[info.icon]}</span><span><b>${info.name}</b><small>${info.hint}</small></span><span class="cd">${Math.max(1, Math.ceil(m.t))}</span>`
-    : `<span class="bi">${ICONS[info.icon]}</span><span><b>${info.name}!</b><small>Линии сейчас дают ×2</small></span>`;
+    ? `<span class="bi">${ICONS[info.icon]}</span><span><b>${info.name}${boost}</b><small>${info.hint}</small></span><span class="cd">${Math.max(1, Math.ceil(m.t))}</span>`
+    : `<span class="bi">${ICONS[info.icon]}</span><span><b>${info.name}!${boost}</b><small>Линии сейчас дают ×2</small></span>`;
 }
 
 // ---------- Оверлеи ----------
@@ -87,6 +96,7 @@ function showMenu() {
   $('#score').textContent = '0';
   $('#lines').textContent = '—';
   $('#mult').classList.add('hidden');
+  alarm(0, false);
   const ready = M.readiness(save), pct = Math.round(ready * 100);
   const nt = newThreatFor(save.mission);
   let notice;
@@ -127,6 +137,7 @@ function showHelp() {
       <li><b>Тянуть вниз</b> или держать <b>▼</b> — ускорить, <b>резкий свайп вниз</b> — сбросить.</li>
       <li>Перед катаклизмом мигает рамка и звучит сирена — у тебя есть пара секунд подготовиться.</li>
       <li>Во время катаклизма и сразу после него линии дают <b>×2 очков</b>.</li>
+      <li><b>Тревога</b> растёт, пока ты не собираешь линии. Чем она выше, тем чаще катаклизмы и быстрее падают фигуры, а за отметкой 70% катаклизмы ещё и сильнее. Линия снимает тревогу, но линия под ×2 — вдвое слабее.</li>
       <li>Собери нужное число линий, получи ресурсы и строй защиту: она ослабляет катаклизмы.</li>
     </ul>
     <p class="muted">Клавиатура: ← → двигать, ↑ повернуть, ↓ ускорить, пробел — сбросить, P — пауза.</p>

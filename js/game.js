@@ -7,6 +7,9 @@ import { CataclysmManager } from './cataclysms.js';
 const KICKS = [[0, 0], [-1, 0], [1, 0], [0, -1], [-2, 0], [2, 0]];
 const LOCK_DELAY = 0.5;
 const LINE_POINTS = [0, 100, 300, 600, 1000, 1500];
+export const PRESSURE_FILL_SEC = 50;   // от нуля до максимума без линий
+export const PRESSURE_BOOST = 0.7;     // выше — катаклизмы получают +1 к силе
+const RELIEF = 0.25, RELIEF_X2 = 0.12; // сколько снимает одна линия (обычная / под ×2)
 
 export class Game {
   constructor({ mission = 0, modules = {}, sfx = () => {}, onEnd = () => {} } = {}) {
@@ -37,6 +40,9 @@ export class Game {
     this.pendingLineCheck = false;
     this.capsuleUsed = false;
     this.piece = null;
+    // Тревога 0..1: растёт со временем, падает за собранные линии.
+    // Чем выше, тем чаще и злее катаклизмы и тем быстрее падают фигуры.
+    this.pressure = 0;
     this.cat = new CataclysmManager(this);
     this.spawn();
   }
@@ -45,8 +51,11 @@ export class Game {
   get multActive() { return this.cat.phase === 'active' || this.time < this.multUntil; }
   freeRows() { return B.freeRows(this.grid); }
 
+  get boosted() { return this.pressure >= PRESSURE_BOOST; }
+
   fallInterval() {
-    const base = Math.max(170, 850 - this.lines * 15 - this.mission * 35);
+    const byProgress = Math.max(200, 850 - this.lines * 25 - this.mission * 35);
+    const base = Math.max(140, byProgress * (1 - 0.35 * this.pressure));
     return this.softDrop ? Math.min(base, 45) : base;
   }
 
@@ -157,6 +166,7 @@ export class Game {
     const pts = LINE_POINTS[Math.min(n, 5)] * mult;
     this.score += pts;
     this.lines += n;
+    this.pressure = Math.max(0, this.pressure - n * (mult > 1 ? RELIEF_X2 : RELIEF));
     const cy = rows.reduce((a, b) => a + b, 0) / n + 0.5;
     this.addText(W / 2, cy, (mult > 1 ? '×2  ' : '') + '+' + pts, mult > 1 ? '#ffcf33' : '#ffffff');
     this.clearRows = null;
@@ -189,6 +199,7 @@ export class Game {
   useCapsule() {
     this.capsuleUsed = true;
     this.grid = B.makeGrid();
+    this.pressure = Math.min(this.pressure, 0.3);
     this.cat.reset();
     this.state = 'play';
     this.piece = null;
@@ -248,6 +259,7 @@ export class Game {
     }
     if (this.state !== 'play') return;
     this.time += dt;
+    this.pressure = Math.min(1, this.pressure + dt / PRESSURE_FILL_SEC);
     this.cat.update(dt);
     if (this.state !== 'play') return;
     if (this.pendingLineCheck) {
