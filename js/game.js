@@ -149,6 +149,7 @@ export class Game {
   softStep() {
     if (!this.piece || this.morphing || this.grounded()) return;
     this.piece.y++;
+    this.piece.dropped = true;
     this.score += 1;
     this.lockTimer = 0;
   }
@@ -162,7 +163,7 @@ export class Game {
     this.sfx('drop');
     this.shake = Math.max(this.shake, 0.25);
     for (const [cx, cy] of p.cells) this.burst(p.x + cx + 0.5, p.y + cy + 1, '#cfc6b8', 2);
-    this.tut?.event('hard');
+    p.dropped = true;
     this.lock();
   }
 
@@ -176,6 +177,7 @@ export class Game {
     const p = this.piece;
     B.merge(this.grid, p.cells, p.x, p.y, p.color);
     this.sfx('lock');
+    this.tut?.event(p.dropped ? 'drop' : 'land');
     const topped = p.cells.some(([, cy]) => p.y + cy < HIDDEN);
     this.piece = null;
     if (this.startClear(true)) return;
@@ -376,7 +378,7 @@ export class Game {
         if (this.grounded()) break;
         p.y++;
         this.lockTimer = 0;
-        if (this.softDrop) this.score += 1;
+        if (this.softDrop) { this.score += 1; p.dropped = true; }
       }
     }
   }

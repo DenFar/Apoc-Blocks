@@ -239,7 +239,7 @@ function showResult(r) {
       <h2>Обучение пройдено!</h2>
       ${dogSVG(true)}
       <p>Дальше всё по-настоящему: фигуры от 2 до 4 клеток, катаклизмы приходят сами, а тревога растёт, пока ты не собираешь линии.</p>
-      ${first ? '<div class="res"><span>Ресурсы на первую постройку</span><b>+150</b></div>' : ''}
+      ${first ? '<div class="res"><span>Ресурсы на первую постройку</span><b>+150</b></div>' : '<div class="muted">Ресурсы за обучение выдаются один раз — их ты уже получил.</div>'}
       <button class="btn big" id="bGo">В бункер</button>
     `, () => on('#bGo', () => {
       if (first) { save.res += 150; save.tutorialRewarded = true; persist(); }

@@ -18,7 +18,7 @@ function giveDomino(g) {
 const STEPS = [
   { id: 'move', need: 3, text: 'Двигай фигуру: ◀ ▶ или веди пальцем по стакану.' },
   { id: 'rotate', need: 2, text: 'Поверни: ⟳ или короткий тап по стакану.' },
-  { id: 'hard', need: 1, text: 'Сбрось: ⤓ или резкий свайп вниз. ▼ — просто ускорить.' },
+  { id: 'drop', need: 1, text: 'Ускорь падение: держи ▼ или тяни пальцем вниз. ⤓ или резкий свайп — сбросить сразу.' },
   {
     id: 'line', need: 1, text: 'Заполни ряд целиком — он исчезнет. Положи фигуру в дырку.',
     setup(g) { clearGrid(g); presetRow(g, HT - 1); giveDomino(g); },
@@ -56,13 +56,16 @@ export class Tutorial {
     this.count = 0;
     this.wait = null;
     this.sawActive = false;
+    this.landed = 0;
     if (this.i >= STEPS.length) { this.done = true; this.g.win(); return; }
     STEPS[this.i].setup?.(this.g);
   }
 
   event(type, n = 1) {
     const s = STEPS[this.i];
-    if (this.done || this.wait !== null || !s || s.id !== type) return;
+    if (this.done || this.wait !== null || !s) return;
+    if (s.id === 'drop' && type === 'land' && ++this.landed >= 2) { this.wait = 0.9; return; } // не застрять навсегда
+    if (s.id !== type) return;
     this.count += n;
     if (this.count >= s.need) this.wait = 0.9;
   }
