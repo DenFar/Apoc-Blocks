@@ -19,7 +19,8 @@ export class Game {
     this.onEnd = onEnd;
     this.grid = B.makeGrid();
     this.rand = new Randomizer(Math.min(0.16, 0.04 + mission * 0.02));
-    this.queue = [this.rand.next(), this.rand.next(), this.rand.next()];
+    this.anom = null; // гравитационная аномалия: { left, queued, mut }
+    this.queue = [this.newItem(), this.newItem(), this.newItem()];
     this.score = 0;
     this.lines = 0;
     this.target = Math.min(24, 10 + 2 * mission);
@@ -59,13 +60,43 @@ export class Game {
     return this.softDrop ? Math.min(base, 45) : base;
   }
 
+  newItem() {
+    const key = this.rand.next();
+    return { key, cells: SHAPES[key].cells.map(c => [...c]), rot: 0, anom: false };
+  }
+
+  // Фигура под аномалией: случайный разворот виден заранее в окне «Далее».
+  anomalize(item) {
+    const k = Math.floor(Math.random() * 4);
+    for (let i = 0; i < k; i++) item.cells = rotateCW(item.cells);
+    item.rot = k;
+    item.anom = true;
+  }
+
+  startAnomaly(n, mut) {
+    this.anom = { left: n, queued: 0, mut };
+    for (const it of this.queue) {
+      if (this.anom.queued >= n) break;
+      this.anomalize(it);
+      this.anom.queued++;
+    }
+  }
+
+  get morphing() { return !!(this.piece && this.piece.morph > 0); }
+
   spawn() {
-    const key = this.queue.shift();
-    this.queue.push(this.rand.next());
-    const s = SHAPES[key];
-    const cells = s.cells.map(c => [...c]);
+    const item = this.queue.shift();
+    const nxt = this.newItem();
+    if (this.anom && this.anom.queued < this.anom.left) { this.anomalize(nxt); this.anom.queued++; }
+    this.queue.push(nxt);
+    const cells = item.cells.map(c => [...c]);
     const b = bounds(cells);
-    this.piece = { key, cells, color: s.color, x: Math.floor((W - b.w) / 2), y: HIDDEN - b.h + 1, rot: 0 };
+    this.piece = { key: item.key, cells, color: SHAPES[item.key].color, x: Math.floor((W - b.w) / 2), y: HIDDEN - b.h + 1, rot: item.rot, morph: 0, morphAt: 0 };
+    if (item.anom && this.anom) {
+      this.anom.left--;
+      this.anom.queued--;
+      if (Math.random() < this.anom.mut) this.piece.morphAt = this.time + 0.9 + Math.random() * 1.3;
+    }
     this.fallTimer = 0;
     this.lockTimer = 0;
     this.lockResets = 0;
@@ -112,7 +143,7 @@ export class Game {
   }
 
   softStep() {
-    if (!this.piece || this.grounded()) return;
+    if (!this.piece || this.morphing || this.grounded()) return;
     this.piece.y++;
     this.score += 1;
     this.lockTimer = 0;
@@ -120,7 +151,7 @@ export class Game {
 
   hardDrop() {
     const p = this.piece;
-    if (!p) return;
+    if (!p || this.morphing) return; // живой бетон капризен: пока фигура перестраивается, вниз не уронить
     let d = 0;
     while (!this.pieceCollides(0, 1)) { p.y++; d++; }
     this.score += d * 2;
@@ -220,6 +251,45 @@ export class Game {
     }
   }
 
+  // Одна клетка фигуры «переезжает» на другое место. Фигура остаётся связной и не залезает в стакан.
+  mutatePiece() {
+    const p = this.piece;
+    const abs = p.cells.map(([cx, cy]) => [p.x + cx, p.y + cy]);
+    const key = c => c[0] + ',' + c[1];
+    const free = ([x, y]) => x >= 0 && x < W && y < HT && (y < 0 || !this.grid[y][x]);
+    const connected = cells => {
+      const set = new Set(cells.map(key)), seen = new Set([key(cells[0])]), st = [cells[0]];
+      while (st.length) {
+        const [x, y] = st.pop();
+        for (const n of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+          const k = key(n);
+          if (set.has(k) && !seen.has(k)) { seen.add(k); st.push(n); }
+        }
+      }
+      return seen.size === cells.length;
+    };
+    for (let tries = 0; tries < 30; tries++) {
+      const i = Math.floor(Math.random() * abs.length);
+      const rest = abs.filter((_, j) => j !== i);
+      if (!rest.length || !connected(rest)) continue;
+      const taken = new Set(abs.map(key));
+      const cand = [];
+      for (const [x, y] of rest) for (const n of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+        if (!taken.has(key(n)) && free(n) && !cand.some(c => key(c) === key(n))) cand.push(n);
+      }
+      if (!cand.length) continue;
+      const nc = cand[Math.floor(Math.random() * cand.length)];
+      const all = [...rest, nc];
+      const mx = Math.min(...all.map(c => c[0])), my = Math.min(...all.map(c => c[1]));
+      p.x = mx;
+      p.y = my;
+      p.cells = all.map(([x, y]) => [x - mx, y - my]);
+      for (const [x, y] of [abs[i], nc]) this.burst(x + 0.5, y + 0.5, '#b388ff', 6);
+      this.sfx('morph');
+      return;
+    }
+  }
+
   // Удалить клетку из падающей фигуры (радиация).
   removePieceCell(i) {
     const p = this.piece;
@@ -268,6 +338,16 @@ export class Game {
     }
     const p = this.piece;
     if (!p) return;
+    if (p.morphAt && (this.time >= p.morphAt || this.grounded())) {
+      p.morphAt = 0;
+      p.morph = 0.8;
+      this.sfx('warp');
+    }
+    if (p.morph > 0) { // перестройка: не падает и не прилипает
+      p.morph -= dt;
+      if (p.morph <= 0) { p.morph = 0; this.mutatePiece(); }
+      return;
+    }
     if (this.grounded()) {
       this.lockTimer += dt;
       if (this.lockTimer >= LOCK_DELAY) this.lock();

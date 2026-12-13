@@ -231,7 +231,17 @@ export class Renderer {
         for (const [cx, cy] of p.cells) { rr(ctx, fx + (p.x + cx) * s + s * 0.12, py(gy + cy) + s * 0.12, s * 0.76, s * 0.76, s * 0.2); ctx.stroke(); }
         ctx.restore();
       }
-      for (const [cx, cy] of p.cells) drawCell(ctx, fx + (p.x + cx) * s, py(p.y + cy), s, p.color);
+      if (p.morph > 0) { // перестройка: фигура дрожит и светится фиолетовым
+        for (const [cx, cy] of p.cells) {
+          const jx = (Math.random() - 0.5) * s * 0.12, jy = (Math.random() - 0.5) * s * 0.12;
+          drawCell(ctx, fx + (p.x + cx) * s + jx, py(p.y + cy) + jy, s, p.color, 0.6 + 0.4 * Math.random());
+          rr(ctx, fx + (p.x + cx) * s, py(p.y + cy), s, s, s * 0.26);
+          ctx.fillStyle = `rgba(179,136,255,${0.3 + 0.25 * Math.sin(t * 40)})`;
+          ctx.fill();
+        }
+      } else {
+        for (const [cx, cy] of p.cells) drawCell(ctx, fx + (p.x + cx) * s, py(p.y + cy), s, p.color);
+      }
     }
 
     // Метеориты в полёте
@@ -332,9 +342,10 @@ export class Renderer {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, ncw, nch);
     const slot = ncw / 3;
-    queue.slice(0, 3).forEach((key, i) => {
-      const sh = SHAPES[key];
+    queue.slice(0, 3).forEach((item, i) => {
+      const sh = { cells: item.cells, color: SHAPES[item.key].color };
       const w = Math.max(...sh.cells.map(c => c[0])) + 1, h = Math.max(...sh.cells.map(c => c[1])) + 1;
+      if (item.anom) { rr(ctx, i * slot + 1, 1, slot - 2, nch - 2, 8); ctx.fillStyle = 'rgba(179,136,255,0.35)'; ctx.fill(); }
       const cs = Math.min(i === 0 ? 11 : 8.5, (slot - 6) / w, (nch - 6) / h);
       const ox = i * slot + (slot - w * cs) / 2, oy = (nch - h * cs) / 2;
       if (i === 0) { rr(ctx, 1, 1, slot - 2, nch - 2, 8); ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fill(); }

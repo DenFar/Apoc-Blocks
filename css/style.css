@@ -101,6 +101,7 @@ html, body {
   touch-action: none; transition: transform .05s;
 }
 .ctl button svg { width: 30px; height: 30px; }
+body.morphing .ctl [data-act=soft], body.morphing .ctl [data-act=hard] { opacity: .35; filter: grayscale(1); }
 .ctl button.down { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
 @media (max-width: 370px) { .ctl button { width: 54px; height: 54px; } .ctl { gap: 8px; } }
 

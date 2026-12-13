@@ -40,6 +40,7 @@ function frame(now) {
     renderer.draw(game, now / 1000);
     hud();
     alarm(game.pressure, game.boosted);
+    document.body.classList.toggle('morphing', game.morphing);
   } else {
     renderer.drawIdle(now / 1000);
   }
@@ -57,7 +58,7 @@ function alarm(p, hot) {
 let lastHud = '';
 function hud() {
   const g = game;
-  const key = [g.score, g.lines, g.target, g.multActive, g.queue.join(), g.cat.phase, g.cat.curId, g.cat.boost, Math.ceil(g.cat.t)].join('|');
+  const key = [g.score, g.lines, g.target, g.multActive, g.queue.map(q => q.key + q.rot + (q.anom ? '*' : '')).join(), g.cat.phase, g.cat.curId, g.cat.boost, Math.ceil(g.cat.t)].join('|');
   if (key === lastHud) return;
   lastHud = key;
   $('#score').textContent = g.score;
@@ -97,6 +98,7 @@ function showMenu() {
   $('#lines').textContent = '—';
   $('#mult').classList.add('hidden');
   alarm(0, false);
+  document.body.classList.remove('morphing');
   const ready = M.readiness(save), pct = Math.round(ready * 100);
   const nt = newThreatFor(save.mission);
   let notice;
@@ -137,6 +139,7 @@ function showHelp() {
       <li><b>Тянуть вниз</b> или держать <b>▼</b> — ускорить, <b>резкий свайп вниз</b> — сбросить.</li>
       <li>Перед катаклизмом мигает рамка и звучит сирена — у тебя есть пара секунд подготовиться.</li>
       <li>Во время катаклизма и сразу после него линии дают <b>×2 очков</b>.</li>
+      <li>Во время <b>гравитационной аномалии</b> фигура может перестроиться на лету. Пока она дрожит, она не падает и не прилипает, а кнопки вниз не работают.</li>
       <li><b>Тревога</b> растёт, пока ты не собираешь линии. Чем она выше, тем чаще катаклизмы и быстрее падают фигуры, а за отметкой 70% катаклизмы ещё и сильнее. Линия снимает тревогу, но линия под ×2 — вдвое слабее.</li>
       <li>Собери нужное число линий, получи ресурсы и строй защиту: она ослабляет катаклизмы.</li>
     </ul>

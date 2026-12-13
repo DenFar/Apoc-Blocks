@@ -9,10 +9,11 @@ export const CAT_INFO = {
   meteors:   { name: 'Метеоритный дождь', color: '#ff8a3d', icon: 'meteor',    hint: 'Метеориты упадут в отмеченные колонки' },
   magma:     { name: 'Магма',             color: '#ff4d1f', icon: 'magma',     hint: 'Затопит низ, потом сожжёт ряды без очков' },
   garbage:   { name: 'Выброс снизу',      color: '#a8adb8', icon: 'garbage',   hint: 'Снизу поднимутся мусорные ряды' },
+  anomaly:   { name: 'Гравитационная аномалия', color: '#b388ff', icon: 'anomaly', hint: 'Фигуры вылетают как попало и перестраиваются на лету' },
 };
 
 // Миссия 1: землетрясение и радиация, дальше по одной новой угрозе за миссию.
-export const UNLOCK = ['quake', 'radiation', 'meteors', 'magma', 'garbage'];
+export const UNLOCK = ['quake', 'radiation', 'meteors', 'magma', 'garbage', 'anomaly'];
 export const availableFor = m => UNLOCK.slice(0, Math.min(UNLOCK.length, 2 + m));
 export const newThreatFor = m => (m >= 1 && m + 1 < UNLOCK.length ? UNLOCK[m + 1] : null);
 
@@ -81,6 +82,22 @@ function landMeteor(g, mt) {
 }
 
 const DEFS = {
+  anomaly: {
+    warn: 3.5,
+    safe: () => true,
+    warnStart(g) { g.sfx('anomWarn'); },
+    begin(g, m) {
+      const l = g.lvl('anchor');
+      g.startAnomaly([7, 6, 5, 4][l] + (m.boost ? 2 : 0), [0.6, 0.5, 0.4, 0.3][l] + (m.boost ? 0.15 : 0));
+    },
+    update(g, m) {
+      const p = g.piece;
+      const busy = p && (p.morph > 0 || p.morphAt);
+      return (!g.anom || g.anom.left <= 0) && !busy || m.data.t > 45;
+    },
+    finish(g) { g.anom = null; },
+  },
+
   quake: {
     warn: 3.5,
     safe: f => f >= 3,
@@ -303,6 +320,7 @@ export class CataclysmManager {
 
   end() {
     if (this.g.state === 'over') return;
+    this.cur?.finish?.(this.g, this);
     this.phase = 'idle';
     this.g.multUntil = this.g.time + 4;
     this.last = this.curId;

@@ -6,12 +6,13 @@ export const MODULES = [
   { id: 'stab',   name: 'Стабилизаторы',          desc: 'Землетрясение сдвигает меньше рядов',      icon: 'quake' },
   { id: 'drain',  name: 'Дренаж и затворы',       desc: 'Магма и выбросы снизу слабее',            icon: 'magma' },
   { id: 'net',    name: 'Противометеорная сетка', desc: 'Меньше метеоритов',                        icon: 'meteor' },
+  { id: 'anchor', name: 'Гравитационный якорь',   desc: 'Аномалия короче, фигуры реже перестраиваются', icon: 'anomaly' },
 ];
 export const COSTS = [150, 350, 700];
 export const MAX_LVL = 3;
 
 export function defaults() {
-  return { res: 0, mission: 0, modules: { shield: 0, stab: 0, drain: 0, net: 0 }, muted: false, best: 0, pure: true };
+  return { res: 0, mission: 0, modules: { shield: 0, stab: 0, drain: 0, net: 0, anchor: 0 }, muted: false, best: 0, pure: true };
 }
 
 export function load() {
