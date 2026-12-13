@@ -1,7 +1,7 @@
 # Собирает игру в один HTML-файл без модулей (открывается двойным кликом).
 import re, sys, pathlib
 root = pathlib.Path(sys.argv[1]); out = pathlib.Path(sys.argv[2])
-order = ['config','board','pieces','cataclysms','game','render','audio','input','meta','icons','main']
+order = ['config','board','pieces','cataclysms','tutorial','game','render','audio','input','meta','icons','main']
 parts = []
 for name in order:
     src = (root/'js'/f'{name}.js').read_text()

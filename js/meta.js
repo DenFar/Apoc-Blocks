@@ -12,7 +12,7 @@ export const COSTS = [150, 350, 700];
 export const MAX_LVL = 3;
 
 export function defaults() {
-  return { res: 0, mission: 0, modules: { shield: 0, stab: 0, drain: 0, net: 0, anchor: 0 }, muted: false, best: 0, pure: true };
+  return { res: 0, mission: 0, modules: { shield: 0, stab: 0, drain: 0, net: 0, anchor: 0 }, muted: false, best: 0, pure: true, tutorialSeen: false, tutorialRewarded: false };
 }
 
 export function load() {

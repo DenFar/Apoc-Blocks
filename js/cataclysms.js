@@ -260,7 +260,7 @@ export class CataclysmManager {
   constructor(g) {
     this.g = g;
     this.reset();
-    this.base = 15; // первый катаклизм — не раньше, чем через 15 с спокойной игры
+    this.base = 9; // первый катаклизм — примерно через 9 с
   }
 
   reset() {
@@ -284,6 +284,7 @@ export class CataclysmManager {
 
   update(dt) {
     if (this.phase === 'idle') {
+      if (this.g.isTutorial) return; // в обучении катаклизмы вызываются по сценарию
       this.wait += dt;
       if (this.wait >= this.threshold()) this.pick();
     } else if (this.phase === 'warn') {

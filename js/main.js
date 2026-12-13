@@ -40,6 +40,7 @@ function frame(now) {
     renderer.draw(game, now / 1000);
     hud();
     alarm(game.pressure, game.boosted);
+    tip();
     document.body.classList.toggle('morphing', game.morphing);
   } else {
     renderer.drawIdle(now / 1000);
@@ -53,6 +54,17 @@ function alarm(p, hot) {
   fill.style.width = (p * 100).toFixed(1) + '%';
   fill.style.backgroundColor = `hsl(${Math.round(120 * (1 - p))} 85% 52%)`;
   $('#alarm').classList.toggle('hot', !!hot);
+}
+
+let lastTip = '';
+function tip() {
+  const el = $('#tip'), t = game?.tut;
+  const busy = game && game.cat.phase !== 'idle'; // во время катаклизма говорит баннер
+  const html = t && !t.done && !busy ? `<small>Обучение · шаг ${Math.min(t.i + 1, t.total)} из ${t.total}</small>${t.text}` : '';
+  if (html === lastTip) return;
+  lastTip = html;
+  el.classList.toggle('hidden', !html);
+  el.innerHTML = html;
 }
 
 let lastHud = '';
@@ -91,7 +103,10 @@ const on = (sel, fn) => { const el = overlay.querySelector(sel); if (el) el.addE
 function persist() { M.save(save); }
 
 function showMenu() {
+  if (!save.tutorialSeen) return showWelcome();
   game = null;
+  document.body.classList.remove('tutorial');
+  tip();
   lastHud = '';
   $('#banner').classList.add('hidden');
   $('#score').textContent = '0';
@@ -120,12 +135,14 @@ function showMenu() {
     <div class="row">
       <button class="btn small" id="bSound">${save.muted ? 'Звук: выкл' : 'Звук: вкл'}</button>
       <button class="btn small" id="bHelp">Как играть</button>
+      <button class="btn small" id="bTut">Обучение</button>
     </div>
     ${save.best ? `<div class="muted">Рекорд: ${save.best}</div>` : ''}
   `, () => {
     on('#bPlay', startMission);
     on('#bBunker', showBunker);
     on('#bHelp', showHelp);
+    on('#bTut', startTutorial);
     on('#bSound', () => { save.muted = !save.muted; setMuted(save.muted); persist(); showMenu(); });
   });
 }
@@ -182,15 +199,54 @@ function showBunker() {
   });
 }
 
+function showWelcome() {
+  game = null;
+  show(`
+    <h1 class="title">APOCALYPTIC<br><span>BLOCKS</span></h1>
+    ${dogSVG(false)}
+    <p>Конец света по расписанию. Укладывай блоки, переживай катаклизмы и строй бункер.</p>
+    <button class="btn big" id="bTutStart">Пройти обучение</button>
+    <div class="muted">1–2 минуты. Потом его можно повторить из меню.</div>
+    <button class="btn small" id="bSkip">Пропустить</button>
+  `, () => {
+    on('#bTutStart', () => { save.tutorialSeen = true; persist(); startTutorial(); });
+    on('#bSkip', () => { save.tutorialSeen = true; persist(); showMenu(); });
+  });
+}
+
+function startTutorial() {
+  initAudio();
+  resumeAudio();
+  hide();
+  document.body.classList.add('tutorial');
+  game = new Game({ mission: 0, modules: {}, sfx, tutorial: true, onEnd: r => setTimeout(() => showResult(r), 900) });
+  if (DEBUG) window.__game = game;
+}
+
 function startMission() {
   initAudio();
   resumeAudio();
   hide();
+  document.body.classList.remove('tutorial');
   game = new Game({ mission: save.mission, modules: { ...save.modules }, sfx, onEnd: r => setTimeout(() => showResult(r), 700) });
   if (DEBUG) window.__game = game;
 }
 
 function showResult(r) {
+  if (r.tutorial) {
+    const first = !save.tutorialRewarded;
+    show(`
+      <h2>Обучение пройдено!</h2>
+      ${dogSVG(true)}
+      <p>Дальше всё по-настоящему: фигуры от 2 до 4 клеток, катаклизмы приходят сами, а тревога растёт, пока ты не собираешь линии.</p>
+      ${first ? '<div class="res"><span>Ресурсы на первую постройку</span><b>+150</b></div>' : ''}
+      <button class="btn big" id="bGo">В бункер</button>
+    `, () => on('#bGo', () => {
+      if (first) { save.res += 150; save.tutorialRewarded = true; persist(); }
+      showMenu();
+    }));
+    return;
+  }
   const reward = Math.floor(r.score / 10);
   if (r.score > save.best) { save.best = r.score; persist(); }
   if (r.win) {

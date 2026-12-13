@@ -79,6 +79,14 @@ html, body {
   animation: shakeIn .4s ease-out;
 }
 #banner.active { background: var(--c); }
+#tip {
+  position: absolute; z-index: 4; top: 6px; left: 50%; transform: translateX(-50%);
+  width: min(94%, 400px); background: #7fdcff; color: var(--ink);
+  border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 4px 0 var(--ink);
+  padding: 8px 12px; font-size: 15px; font-weight: 600; pointer-events: none;
+}
+#tip small { display: block; font-size: 11px; opacity: .7; text-transform: uppercase; letter-spacing: .06em; }
+body.tutorial #alarm { visibility: hidden; }
 #banner .bi svg { width: 34px; height: 34px; display: block; }
 #banner b { display: block; font-size: 16px; }
 #banner small { display: block; font-size: 12px; opacity: .8; }

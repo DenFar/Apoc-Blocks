@@ -33,16 +33,33 @@ export function rotateCW(cells) {
 
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+// mode 'small' — только мелочь (обучение).
+// mode 'full' — «мешок» из всех 10 фигур: каждая выпадает ровно раз за 10, мелких ~треть.
 export class Randomizer {
-  constructor(tetroChance) {
-    this.tc = tetroChance;
+  constructor(mode = 'full') {
+    this.mode = mode;
+    this.bag = [];
     this.hist = [];
   }
   next() {
     let k;
-    for (let i = 0; i < 6; i++) {
-      k = Math.random() < this.tc ? pick(TETRO) : pick(SMALL);
-      if (!(this.hist[0] === k && this.hist[1] === k)) break; // не больше двух одинаковых подряд
+    if (this.mode === 'small') {
+      for (let i = 0; i < 6; i++) {
+        k = pick(SMALL);
+        if (!(this.hist[0] === k && this.hist[1] === k)) break; // не больше двух одинаковых подряд
+      }
+    } else {
+      if (!this.bag.length) {
+        this.bag = shuffle([...SMALL, ...TETRO]);
+        const n = this.bag.length;
+        if (this.bag[n - 1] === this.hist[0]) [this.bag[0], this.bag[n - 1]] = [this.bag[n - 1], this.bag[0]];
+      }
+      k = this.bag.pop();
     }
     this.hist.unshift(k);
     this.hist.length = Math.min(this.hist.length, 2);

@@ -3,6 +3,7 @@ import { W, H, HIDDEN, HT } from './config.js';
 import * as B from './board.js';
 import { SHAPES, rotateCW, bounds, normalize, Randomizer } from './pieces.js';
 import { CataclysmManager } from './cataclysms.js';
+import { Tutorial } from './tutorial.js';
 
 const KICKS = [[0, 0], [-1, 0], [1, 0], [0, -1], [-2, 0], [2, 0]];
 const LOCK_DELAY = 0.5;
@@ -12,18 +13,19 @@ export const PRESSURE_BOOST = 0.7;     // выше — катаклизмы по
 const RELIEF = 0.25, RELIEF_X2 = 0.12; // сколько снимает одна линия (обычная / под ×2)
 
 export class Game {
-  constructor({ mission = 0, modules = {}, sfx = () => {}, onEnd = () => {} } = {}) {
+  constructor({ mission = 0, modules = {}, sfx = () => {}, onEnd = () => {}, tutorial = false } = {}) {
     this.mission = mission;
+    this.isTutorial = tutorial;
     this.mods = modules;
     this.sfx = sfx;
     this.onEnd = onEnd;
     this.grid = B.makeGrid();
-    this.rand = new Randomizer(Math.min(0.16, 0.04 + mission * 0.02));
+    this.rand = new Randomizer(tutorial ? 'small' : 'full');
     this.anom = null; // гравитационная аномалия: { left, queued, mut }
     this.queue = [this.newItem(), this.newItem(), this.newItem()];
     this.score = 0;
     this.lines = 0;
-    this.target = Math.min(24, 10 + 2 * mission);
+    this.target = tutorial ? 2 : Math.min(24, 10 + 2 * mission);
     this.state = 'play';
     this.time = 0;
     this.fallTimer = 0;
@@ -46,6 +48,7 @@ export class Game {
     this.pressure = 0;
     this.cat = new CataclysmManager(this);
     this.spawn();
+    this.tut = tutorial ? new Tutorial(this) : null;
   }
 
   lvl(id) { return this.mods[id] || 0; }
@@ -55,15 +58,14 @@ export class Game {
   get boosted() { return this.pressure >= PRESSURE_BOOST; }
 
   fallInterval() {
-    const byProgress = Math.max(200, 850 - this.lines * 25 - this.mission * 35);
+    if (this.isTutorial) return this.softDrop ? 45 : 900;
+    const byProgress = Math.max(180, 640 - this.lines * 20 - this.mission * 30);
     const base = Math.max(140, byProgress * (1 - 0.35 * this.pressure));
     return this.softDrop ? Math.min(base, 45) : base;
   }
 
-  newItem() {
-    const key = this.rand.next();
-    return { key, cells: SHAPES[key].cells.map(c => [...c]), rot: 0, anom: false };
-  }
+  itemOf(key) { return { key, cells: SHAPES[key].cells.map(c => [...c]), rot: 0, anom: false }; }
+  newItem() { return this.itemOf(this.rand.next()); }
 
   // Фигура под аномалией: случайный разворот виден заранее в окне «Далее».
   anomalize(item) {
@@ -116,6 +118,7 @@ export class Game {
     if (!this.piece || this.pieceCollides(d, 0)) return false;
     this.piece.x += d;
     this.sfx('move');
+    this.tut?.event('move');
     this.onMoved();
     return true;
   }
@@ -135,6 +138,7 @@ export class Game {
         p.y += by + ky;
         p.rot = (p.rot + 1) % 4;
         this.sfx('rotate');
+        this.tut?.event('rotate');
         this.onMoved();
         return true;
       }
@@ -158,6 +162,7 @@ export class Game {
     this.sfx('drop');
     this.shake = Math.max(this.shake, 0.25);
     for (const [cx, cy] of p.cells) this.burst(p.x + cx + 0.5, p.y + cy + 1, '#cfc6b8', 2);
+    this.tut?.event('hard');
     this.lock();
   }
 
@@ -202,7 +207,8 @@ export class Game {
     this.addText(W / 2, cy, (mult > 1 ? '×2  ' : '') + '+' + pts, mult > 1 ? '#ffcf33' : '#ffffff');
     this.clearRows = null;
     this.state = 'play';
-    if (this.lines >= this.target) return this.win();
+    this.tut?.event('line', n);
+    if (!this.tut && this.lines >= this.target) return this.win();
     if (this.spawnAfterClear) {
       if (B.hiddenFilled(this.grid)) return this.gameOver();
       this.spawn();
@@ -212,14 +218,23 @@ export class Game {
   }
 
   win() {
+    if (this.state === 'won') return;
     this.state = 'won';
     this.piece = null;
     this.sfx('win');
-    this.onEnd({ win: true, score: this.score, lines: this.lines });
+    this.onEnd({ win: true, score: this.score, lines: this.lines, tutorial: this.isTutorial });
   }
 
   gameOver() {
     if (this.state === 'over') return;
+    if (this.tut) { // в обучении проиграть нельзя
+      for (const row of this.grid) row.fill(0);
+      this.state = 'play';
+      this.addText(W / 2, HIDDEN + H / 2, 'Не страшно, ещё раз!', '#7fdcff');
+      this.piece = null;
+      this.spawn();
+      return;
+    }
     this.state = 'over';
     this.sfx('over');
     this.shake = 0.6;
@@ -329,8 +344,10 @@ export class Game {
     }
     if (this.state !== 'play') return;
     this.time += dt;
-    this.pressure = Math.min(1, this.pressure + dt / PRESSURE_FILL_SEC);
+    if (!this.tut) this.pressure = Math.min(1, this.pressure + dt / PRESSURE_FILL_SEC);
     this.cat.update(dt);
+    this.tut?.update(dt);
+    if (this.state !== 'play') return;
     if (this.state !== 'play') return;
     if (this.pendingLineCheck) {
       this.pendingLineCheck = false;
