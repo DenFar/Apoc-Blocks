@@ -1,0 +1,261 @@
+// Экраны, мета-цикл и игровой цикл.
+import { Game } from './game.js';
+import { Renderer } from './render.js';
+import { initAudio, resumeAudio, setMuted, sfx } from './audio.js';
+import { bindInput } from './input.js';
+import * as M from './meta.js';
+import { CAT_INFO, availableFor, newThreatFor } from './cataclysms.js';
+import { ICONS, dogSVG } from './icons.js';
+
+const $ = s => document.querySelector(s);
+const DEBUG = new URLSearchParams(location.search).has('debug');
+
+let save = M.load();
+setMuted(save.muted);
+let game = null;
+
+// Иконки на кнопках управления
+document.querySelectorAll('.ctl button').forEach(b => { b.innerHTML = ICONS[b.dataset.act]; });
+$('#pauseBtn').innerHTML = ICONS.pause;
+
+const renderer = new Renderer($('#field'), $('#next'));
+function layout() {
+  const r = $('#fieldWrap').getBoundingClientRect();
+  renderer.resize(r.width, r.height);
+}
+new ResizeObserver(layout).observe($('#fieldWrap'));
+window.addEventListener('orientationchange', () => setTimeout(layout, 300));
+layout();
+
+bindInput({ getGame: () => game, fieldEl: $('#field'), cellSize: () => renderer.s, onPause: togglePause });
+$('#pauseBtn').addEventListener('click', togglePause);
+
+// ---------- Игровой цикл ----------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (game) {
+    game.update(dt);
+    renderer.draw(game, now / 1000);
+    hud();
+  } else {
+    renderer.drawIdle(now / 1000);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+let lastHud = '';
+function hud() {
+  const g = game;
+  const key = [g.score, g.lines, g.target, g.multActive, g.queue.join(), g.cat.phase, g.cat.curId, Math.ceil(g.cat.t)].join('|');
+  if (key === lastHud) return;
+  lastHud = key;
+  $('#score').textContent = g.score;
+  $('#lines').textContent = `${g.lines}/${g.target}`;
+  $('#mult').classList.toggle('hidden', !g.multActive);
+  renderer.drawNext(g.queue);
+  const m = g.cat, bn = $('#banner');
+  if (m.phase === 'idle' || !m.curId) { bn.classList.add('hidden'); return; }
+  const info = CAT_INFO[m.curId];
+  bn.classList.remove('hidden');
+  bn.style.setProperty('--c', info.color);
+  bn.classList.toggle('active', m.phase === 'active');
+  bn.innerHTML = m.phase === 'warn'
+    ? `<span class="bi">${ICONS[info.icon]}</span><span><b>${info.name}</b><small>${info.hint}</small></span><span class="cd">${Math.max(1, Math.ceil(m.t))}</span>`
+    : `<span class="bi">${ICONS[info.icon]}</span><span><b>${info.name}!</b><small>Линии сейчас дают ×2</small></span>`;
+}
+
+// ---------- Оверлеи ----------
+const overlay = $('#overlay');
+function show(html, bind) {
+  overlay.innerHTML = `<div class="panel">${html}</div>`;
+  overlay.classList.remove('hidden');
+  overlay.querySelectorAll('button').forEach(b => b.addEventListener('click', () => sfx('click')));
+  bind?.();
+}
+function hide() { overlay.classList.add('hidden'); overlay.innerHTML = ''; }
+const on = (sel, fn) => { const el = overlay.querySelector(sel); if (el) el.addEventListener('click', fn); };
+
+function persist() { M.save(save); }
+
+function showMenu() {
+  game = null;
+  lastHud = '';
+  $('#banner').classList.add('hidden');
+  $('#score').textContent = '0';
+  $('#lines').textContent = '—';
+  $('#mult').classList.add('hidden');
+  const ready = M.readiness(save), pct = Math.round(ready * 100);
+  const nt = newThreatFor(save.mission);
+  let notice;
+  if (save.mission === 0) notice = `<div class="notice">Угрозы: ${availableFor(0).map(k => CAT_INFO[k].name.toLowerCase()).join(' и ')}. Перед каждой будет предупреждение.</div>`;
+  else if (nt) notice = `<div class="notice new"><span class="ni">${ICONS[CAT_INFO[nt].icon]}</span><span><b>Новая угроза: ${CAT_INFO[nt].name}</b><br>${CAT_INFO[nt].hint}</span></div>`;
+  else notice = '';
+  const done = ready >= 1;
+  show(`
+    <h1 class="title">APOCALYPTIC<br><span>BLOCKS</span></h1>
+    <div class="act">Акт I · Бункер</div>
+    ${dogSVG(done && save.pure)}
+    ${done ? `<div class="notice done"><b>Бункер достроен!</b><br>Сейсмологи сообщают о мега-цунами… Акт II «Ковчег» — скоро.</div>` : ''}
+    ${done && save.pure ? `<div class="badge"><b>Over the top!</b> Пройдено без единой помощи.</div>` : ''}
+    <div class="res"><span>Ресурсы</span><b>${save.res}</b></div>
+    <div class="ready"><span>Готовность бункера: ${pct}%</span><div class="bar"><i style="width:${pct}%"></i></div></div>
+    ${notice}
+    <button class="btn big" id="bPlay">Миссия ${save.mission + 1}</button>
+    <button class="btn" id="bBunker">Строить бункер</button>
+    <div class="row">
+      <button class="btn small" id="bSound">${save.muted ? 'Звук: выкл' : 'Звук: вкл'}</button>
+      <button class="btn small" id="bHelp">Как играть</button>
+    </div>
+    ${save.best ? `<div class="muted">Рекорд: ${save.best}</div>` : ''}
+  `, () => {
+    on('#bPlay', startMission);
+    on('#bBunker', showBunker);
+    on('#bHelp', showHelp);
+    on('#bSound', () => { save.muted = !save.muted; setMuted(save.muted); persist(); showMenu(); });
+  });
+}
+
+function showHelp() {
+  show(`
+    <h2>Как играть</h2>
+    <ul class="help">
+      <li><b>Тап по стакану</b> или <b>⟳</b> — повернуть фигуру.</li>
+      <li><b>Тянуть пальцем</b> влево-вправо — двигать.</li>
+      <li><b>Тянуть вниз</b> или держать <b>▼</b> — ускорить, <b>резкий свайп вниз</b> — сбросить.</li>
+      <li>Перед катаклизмом мигает рамка и звучит сирена — у тебя есть пара секунд подготовиться.</li>
+      <li>Во время катаклизма и сразу после него линии дают <b>×2 очков</b>.</li>
+      <li>Собери нужное число линий, получи ресурсы и строй защиту: она ослабляет катаклизмы.</li>
+    </ul>
+    <p class="muted">Клавиатура: ← → двигать, ↑ повернуть, ↓ ускорить, пробел — сбросить, P — пауза.</p>
+    <button class="btn" id="bBack">Понятно</button>
+  `, () => on('#bBack', showMenu));
+}
+
+function showBunker() {
+  const pct = Math.round(M.readiness(save) * 100);
+  const rows = M.MODULES.map(m => {
+    const lvl = save.modules[m.id];
+    const max = lvl >= M.MAX_LVL;
+    const cost = max ? 0 : M.COSTS[lvl];
+    const pips = Array.from({ length: M.MAX_LVL }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
+    return `<div class="mod">
+      <span class="mi">${ICONS[m.icon]}</span>
+      <span class="md"><b>${m.name}</b><small>${m.desc}</small><span class="pips">${pips}</span></span>
+      ${max ? `<span class="maxed">Готово</span>` : `<button class="btn small build" data-id="${m.id}" ${save.res < cost ? 'disabled' : ''}>${cost}</button>`}
+    </div>`;
+  }).join('');
+  show(`
+    <h2>Бункер</h2>
+    <div class="res"><span>Ресурсы</span><b>${save.res}</b></div>
+    <div class="ready"><span>Готовность: ${pct}%</span><div class="bar"><i style="width:${pct}%"></i></div></div>
+    <div class="mods">${rows}</div>
+    <p class="muted">Защита ослабляет угрозы, но не отменяет их полностью.</p>
+    <button class="btn" id="bBack">Назад</button>
+  `, () => {
+    on('#bBack', showMenu);
+    overlay.querySelectorAll('.build').forEach(b => b.addEventListener('click', () => {
+      const id = b.dataset.id, lvl = save.modules[id], cost = M.COSTS[lvl];
+      if (lvl >= M.MAX_LVL || save.res < cost) return;
+      save.res -= cost;
+      save.modules[id] = lvl + 1;
+      persist();
+      sfx('build');
+      showBunker();
+    }));
+  });
+}
+
+function startMission() {
+  initAudio();
+  resumeAudio();
+  hide();
+  game = new Game({ mission: save.mission, modules: { ...save.modules }, sfx, onEnd: r => setTimeout(() => showResult(r), 700) });
+  if (DEBUG) window.__game = game;
+}
+
+function showResult(r) {
+  const reward = Math.floor(r.score / 10);
+  if (r.score > save.best) { save.best = r.score; persist(); }
+  if (r.win) {
+    show(`
+      <h2>Миссия выполнена!</h2>
+      <div class="score-big">${r.score}</div>
+      <div class="muted">очков · линий: ${r.lines}</div>
+      <div class="row eq">
+        <button class="btn" id="bTake">Забрать<br><b>+${reward}</b></button>
+        <button class="btn ad" id="bX2">Реклама ×2<br><b>+${reward * 2}</b></button>
+      </div>
+    `, () => {
+      const take = amount => { save.res += amount; save.mission++; persist(); showMenu(); };
+      on('#bTake', () => take(reward));
+      on('#bX2', () => showAd(() => { save.pure = false; take(reward * 2); }));
+    });
+  } else {
+    const half = Math.floor(reward / 2);
+    show(`
+      <h2>Бункер завален!</h2>
+      <div class="score-big">${r.score}</div>
+      <div class="muted">очков · линий: ${r.lines} из ${game.target}</div>
+      ${game.capsuleUsed ? '' : `<button class="btn ad" id="bCapsule">Капсула времени<br><small>реклама · пустой стакан, очки сохраняются</small></button>`}
+      <button class="btn" id="bHalf">Забрать половину: +${half}</button>
+    `, () => {
+      on('#bCapsule', () => showAd(() => { save.pure = false; persist(); hide(); game.useCapsule(); }));
+      on('#bHalf', () => { save.res += half; persist(); showMenu(); });
+    });
+  }
+}
+
+// Заглушка рекламы: здесь потом будет вызов рекламного SDK.
+function showAd(done) {
+  const el = $('#ad');
+  el.classList.remove('hidden');
+  let n = 3;
+  const tick = () => {
+    el.innerHTML = `<div class="adbox"><b>Реклама</b><span>Здесь будет ролик рекламной сети</span><span class="cd">${n}</span></div>`;
+    if (n-- <= 0) { el.classList.add('hidden'); done(); return; }
+    setTimeout(tick, 1000);
+  };
+  tick();
+}
+
+function togglePause() {
+  if (!game) return;
+  if (game.state === 'paused') { hide(); game.resume(); return; }
+  if (game.state !== 'play' && game.state !== 'clearing') return;
+  game.pause();
+  show(`
+    <h2>Пауза</h2>
+    <button class="btn big" id="bResume">Продолжить</button>
+    <button class="btn small" id="bQuit">Выйти в меню (без награды)</button>
+  `, () => {
+    on('#bResume', () => { hide(); game.resume(); });
+    on('#bQuit', showMenu);
+  });
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && game && (game.state === 'play' || game.state === 'clearing')) togglePause();
+});
+
+// Отладочная панель: ?debug в адресе.
+if (DEBUG) {
+  const p = document.createElement('div');
+  p.id = 'debug';
+  p.innerHTML = Object.keys(CAT_INFO).map(k => `<button data-k="${k}">${CAT_INFO[k].name}</button>`).join('')
+    + '<button data-k="win">Победа</button><button data-k="res">+1000 рес.</button>';
+  document.body.appendChild(p);
+  p.addEventListener('click', e => {
+    const k = e.target.dataset.k;
+    if (!k) return;
+    if (k === 'res') { save.res += 1000; persist(); if (!game) showMenu(); return; }
+    if (!game) return;
+    if (k === 'win') { game.lines = game.target - 1; return; }
+    game.cat.force(k);
+  });
+  window.__save = () => save;
+}
+
+showMenu();

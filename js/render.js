@@ -1,0 +1,344 @@
+// Мультяшная отрисовка стакана на canvas.
+import { W, H, HIDDEN, HT, COLORS, GARBAGE, METEOR } from './config.js';
+import { SHAPES } from './pieces.js';
+import { CAT_INFO } from './cataclysms.js';
+
+const INK = '#1d1b2e';
+
+function rr(ctx, x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function shade(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = v => Math.max(0, Math.min(255, Math.round(amt < 0 ? v * (1 + amt) : v + (255 - v) * amt)));
+  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
+}
+
+export function drawCell(ctx, x, y, s, ci, alpha = 1) {
+  const col = COLORS[ci];
+  if (!col) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  const p = Math.max(0.5, s * 0.04), r = s * 0.26;
+  rr(ctx, x + p, y + p, s - 2 * p, s - 2 * p, r);
+  ctx.fillStyle = INK;
+  ctx.fill();
+  const b = Math.max(1.5, s * 0.08);
+  const ix = x + p + b, iy = y + p + b, is = s - 2 * (p + b);
+  rr(ctx, ix, iy, is, is, r * 0.7);
+  const gr = ctx.createLinearGradient(0, iy, 0, iy + is);
+  gr.addColorStop(0, shade(col, 0.18));
+  gr.addColorStop(1, shade(col, -0.22));
+  ctx.fillStyle = gr;
+  ctx.fill();
+  if (ci === GARBAGE) {
+    ctx.fillStyle = 'rgba(29,27,46,0.55)';
+    for (const [ox, oy] of [[0.27, 0.27], [0.73, 0.27], [0.27, 0.73], [0.73, 0.73]]) {
+      ctx.beginPath(); ctx.arc(x + s * ox, y + s * oy, s * 0.055, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(29,27,46,0.45)';
+    ctx.lineWidth = Math.max(1, s * 0.05);
+    ctx.beginPath(); ctx.moveTo(x + s * 0.35, y + s * 0.45); ctx.lineTo(x + s * 0.5, y + s * 0.55); ctx.lineTo(x + s * 0.62, y + s * 0.48); ctx.stroke();
+  } else if (ci === METEOR) {
+    ctx.fillStyle = 'rgba(29,27,46,0.45)';
+    for (const [ox, oy, rad] of [[0.38, 0.4, 0.1], [0.65, 0.62, 0.07], [0.4, 0.7, 0.05]]) {
+      ctx.beginPath(); ctx.arc(x + s * ox, y + s * oy, s * rad, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(255,140,60,0.8)';
+    ctx.lineWidth = Math.max(1, s * 0.06);
+    rr(ctx, ix, iy, is, is, r * 0.7);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.beginPath(); ctx.ellipse(x + s * 0.36, y + s * 0.32, s * 0.13, s * 0.075, -0.6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.4)';
+    ctx.beginPath(); ctx.arc(x + s * 0.6, y + s * 0.26, s * 0.04, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+export class Renderer {
+  constructor(canvas, nextCanvas) {
+    this.c = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.nc = nextCanvas;
+    this.nctx = nextCanvas.getContext('2d');
+    this.s = 24;
+    this.f = 10;
+    this.dpr = 1;
+  }
+
+  resize(availW, availH) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    this.s = Math.max(12, Math.floor(Math.min(availW / (W + 0.8), availH / (H + 0.8))));
+    this.f = Math.round(this.s * 0.4);
+    this.cw = W * this.s + 2 * this.f;
+    this.ch = H * this.s + 2 * this.f;
+    Object.assign(this.c.style, { width: this.cw + 'px', height: this.ch + 'px' });
+    this.c.width = Math.round(this.cw * dpr);
+    this.c.height = Math.round(this.ch * dpr);
+    this.dpr = dpr;
+    const ncw = 112, nch = 38;
+    Object.assign(this.nc.style, { width: ncw + 'px', height: nch + 'px' });
+    this.nc.width = ncw * dpr;
+    this.nc.height = nch * dpr;
+    this.ncw = ncw;
+    this.nch = nch;
+  }
+
+  drawFrame(t, m) {
+    const { ctx, cw, ch, s, f } = this;
+    rr(ctx, 0, 0, cw, ch, s * 0.35);
+    const gr = ctx.createLinearGradient(0, 0, 0, ch);
+    gr.addColorStop(0, '#767a8c');
+    gr.addColorStop(1, '#4b4e5e');
+    ctx.fillStyle = gr;
+    ctx.fill();
+    let stroke = INK;
+    if (m && m.phase === 'warn' && Math.floor(t * 6) % 2 === 0) stroke = CAT_INFO[m.curId].color;
+    ctx.lineWidth = Math.max(2, s * 0.12);
+    ctx.strokeStyle = stroke;
+    ctx.stroke();
+    // Полоса «опасность» сверху и снизу.
+    for (const by of [s * 0.07, ch - f + s * 0.09]) {
+      ctx.save();
+      const bh = f - s * 0.16;
+      rr(ctx, s * 0.3, by, cw - s * 0.6, bh, bh / 2);
+      ctx.clip();
+      ctx.fillStyle = '#ffcc33';
+      ctx.fillRect(0, by, cw, bh);
+      ctx.fillStyle = INK;
+      for (let x = -bh; x < cw + bh; x += bh * 1.6) {
+        ctx.beginPath();
+        ctx.moveTo(x, by + bh); ctx.lineTo(x + bh * 0.8, by + bh); ctx.lineTo(x + bh * 1.6, by); ctx.lineTo(x + bh * 0.8, by);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    }
+    ctx.fillStyle = 'rgba(29,27,46,0.5)';
+    for (const [rx, ry] of [[f / 2, ch / 3], [f / 2, ch * 2 / 3], [cw - f / 2, ch / 3], [cw - f / 2, ch * 2 / 3]]) {
+      ctx.beginPath(); ctx.arc(rx, ry, s * 0.08, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  drawMagma(t, rows, fx, fy) {
+    const { ctx, s } = this;
+    const fw = W * s, bottom = fy + H * s, top = bottom - rows * s;
+    const wave = x => top + Math.sin(x / (s * 0.6) + t * 3) * s * 0.1 + Math.sin(x / (s * 0.27) - t * 5) * s * 0.04;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(fx, bottom);
+    for (let x = 0; x <= fw; x += 3) ctx.lineTo(fx + x, wave(x));
+    ctx.lineTo(fx + fw, bottom);
+    ctx.closePath();
+    const gr = ctx.createLinearGradient(0, top, 0, bottom);
+    gr.addColorStop(0, '#ffb02e');
+    gr.addColorStop(0.22, '#ff5a1f');
+    gr.addColorStop(1, '#8a1205');
+    ctx.fillStyle = gr;
+    ctx.globalAlpha = 0.97;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    // Корочка
+    ctx.fillStyle = 'rgba(90,10,0,0.35)';
+    for (let i = 0; i < 6; i++) {
+      const bx = fx + ((i * 97 + t * 8 * (1 + i % 2)) % fw);
+      const by = top + s * (0.5 + (i % 3) * 0.8);
+      if (by < bottom - s * 0.2) { ctx.beginPath(); ctx.ellipse(bx, by, s * 0.5, s * 0.14, 0, 0, Math.PI * 2); ctx.fill(); }
+    }
+    // Пузыри
+    for (let i = 0; i < 9; i++) {
+      const ph = (t * 0.6 + i * 0.37) % 1;
+      const bx = fx + ((i * 137.5) % fw);
+      const by = bottom - ph * rows * s;
+      ctx.fillStyle = `rgba(255,225,130,${0.85 * (1 - ph)})`;
+      ctx.beginPath(); ctx.arc(bx, by, s * (0.04 + 0.08 * (1 - ph)), 0, Math.PI * 2); ctx.fill();
+    }
+    // Светящаяся кромка
+    ctx.beginPath();
+    for (let x = 0; x <= fw; x += 3) (x ? ctx.lineTo(fx + x, wave(x)) : ctx.moveTo(fx, wave(0)));
+    ctx.strokeStyle = '#ffe27a';
+    ctx.lineWidth = Math.max(2, s * 0.08);
+    ctx.shadowColor = '#ff7b00';
+    ctx.shadowBlur = s * 0.6;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  draw(g, t) {
+    const { ctx, s, f, dpr } = this;
+    const m = g.cat;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, this.cw, this.ch);
+    if (g.shake > 0.01) {
+      const a = Math.min(1, g.shake) * s * 0.22;
+      ctx.translate((Math.random() * 2 - 1) * a, (Math.random() * 2 - 1) * a * 0.6);
+    }
+    this.drawFrame(t, m);
+    const fx = f, fy = f, fw = W * s, fh = H * s;
+    const py = y => fy + (y - HIDDEN) * s;
+
+    ctx.save();
+    rr(ctx, fx, fy, fw, fh, s * 0.18);
+    ctx.clip();
+    const bg = ctx.createLinearGradient(0, fy, 0, fy + fh);
+    bg.addColorStop(0, '#2d3149');
+    bg.addColorStop(1, '#1c1f31');
+    ctx.fillStyle = bg;
+    ctx.fillRect(fx, fy, fw, fh);
+    ctx.fillStyle = 'rgba(255,255,255,0.07)';
+    for (let y = 1; y < H; y++) for (let x = 1; x < W; x++) {
+      ctx.beginPath(); ctx.arc(fx + x * s, fy + y * s, Math.max(1, s * 0.04), 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Колонки, куда упадут метеориты
+    if (m.marks.length) {
+      ctx.fillStyle = `rgba(255,90,50,${0.13 + 0.09 * Math.sin(t * 10)})`;
+      for (const c of m.marks) ctx.fillRect(fx + c * s, fy, s, fh);
+    }
+
+    // Стакан
+    const clr = g.state === 'clearing' ? new Set(g.clearRows) : null;
+    const flashOn = Math.floor(t * 20) % 2 === 0;
+    for (let y = HIDDEN; y < HT; y++) for (let x = 0; x < W; x++) {
+      const v = g.grid[y][x];
+      if (!v) continue;
+      if (clr && clr.has(y)) {
+        rr(ctx, fx + x * s + 1, py(y) + 1, s - 2, s - 2, s * 0.2);
+        ctx.fillStyle = flashOn ? '#ffffff' : '#ffe9a8';
+        ctx.fill();
+      } else drawCell(ctx, fx + x * s, py(y), s, v);
+    }
+
+    // Тень и падающая фигура
+    const p = g.piece;
+    if (p && g.state !== 'over' && g.state !== 'won') {
+      const gy = g.ghostY();
+      if (gy !== p.y) {
+        ctx.save();
+        ctx.strokeStyle = COLORS[p.color];
+        ctx.globalAlpha = 0.55;
+        ctx.lineWidth = Math.max(1.5, s * 0.07);
+        ctx.setLineDash([s * 0.18, s * 0.12]);
+        for (const [cx, cy] of p.cells) { rr(ctx, fx + (p.x + cx) * s + s * 0.12, py(gy + cy) + s * 0.12, s * 0.76, s * 0.76, s * 0.2); ctx.stroke(); }
+        ctx.restore();
+      }
+      for (const [cx, cy] of p.cells) drawCell(ctx, fx + (p.x + cx) * s, py(p.y + cy), s, p.color);
+    }
+
+    // Метеориты в полёте
+    for (const mt of m.meteors) {
+      if (mt.state !== 'fall') continue;
+      const yy = Math.min(mt.fy, mt.y + 0.6);
+      for (const [cx, cy] of mt.cells) {
+        const x0 = fx + (mt.x + cx) * s, y0 = py(yy + cy);
+        const tr = ctx.createLinearGradient(0, y0 - s * 2, 0, y0 + s * 0.5);
+        tr.addColorStop(0, 'rgba(255,200,80,0)');
+        tr.addColorStop(1, 'rgba(255,120,40,0.75)');
+        ctx.fillStyle = tr;
+        ctx.beginPath();
+        ctx.moveTo(x0 + s * 0.2, y0 + s * 0.4); ctx.lineTo(x0 + s * 0.5, y0 - s * 2); ctx.lineTo(x0 + s * 0.8, y0 + s * 0.4);
+        ctx.closePath(); ctx.fill();
+        drawCell(ctx, x0, y0, s, METEOR);
+      }
+    }
+
+    for (const fl of g.flashes) {
+      ctx.globalAlpha = Math.max(0, fl.life / 0.5);
+      ctx.fillStyle = fl.color;
+      rr(ctx, fx + fl.x * s, py(fl.y), s, s, s * 0.25);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    if (m.magma > 0) this.drawMagma(t, m.magma, fx, fy);
+
+    if (m.curId === 'radiation') {
+      const a = m.phase === 'warn' ? 0.05 + 0.05 * Math.sin(t * 8) : 0.16 + 0.06 * Math.sin(t * 25);
+      ctx.fillStyle = `rgba(140,255,60,${a})`;
+      ctx.fillRect(fx, fy, fw, fh);
+    }
+    if (m.curId === 'garbage' && m.phase === 'warn') {
+      const gr = ctx.createLinearGradient(0, fy + fh - s * 2, 0, fy + fh);
+      gr.addColorStop(0, 'rgba(255,60,40,0)');
+      gr.addColorStop(1, `rgba(255,60,40,${0.35 + 0.2 * Math.sin(t * 12)})`);
+      ctx.fillStyle = gr;
+      ctx.fillRect(fx, fy + fh - s * 2, fw, s * 2);
+    }
+    if (m.curId === 'magma' && m.phase === 'warn') {
+      const gr = ctx.createLinearGradient(0, fy + fh - s * 1.5, 0, fy + fh);
+      gr.addColorStop(0, 'rgba(255,110,0,0)');
+      gr.addColorStop(1, `rgba(255,110,0,${0.3 + 0.2 * Math.sin(t * 6)})`);
+      ctx.fillStyle = gr;
+      ctx.fillRect(fx, fy + fh - s * 1.5, fw, s * 1.5);
+    }
+
+    for (const pt of g.particles) {
+      ctx.globalAlpha = Math.max(0, pt.life / pt.max);
+      ctx.fillStyle = COLORS[pt.color] || pt.color;
+      const sz = pt.size * s;
+      ctx.fillRect(fx + pt.x * s - sz / 2, py(pt.y) - sz / 2, sz, sz);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `900 ${Math.round(s * 0.62)}px system-ui, -apple-system, Roboto, sans-serif`;
+    ctx.lineJoin = 'round';
+    for (const tx of g.texts) {
+      ctx.globalAlpha = Math.min(1, tx.life * 2);
+      ctx.lineWidth = s * 0.16;
+      ctx.strokeStyle = INK;
+      ctx.strokeText(tx.text, fx + tx.x * s, py(tx.y));
+      ctx.fillStyle = tx.color;
+      ctx.fillText(tx.text, fx + tx.x * s, py(tx.y));
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    // Стрелки над колонками метеоритов
+    if (m.marks.length) {
+      ctx.fillStyle = Math.floor(t * 8) % 2 ? '#ff5a32' : '#ffd166';
+      for (const c of m.marks) {
+        const cx = fx + c * s + s / 2;
+        ctx.beginPath(); ctx.moveTo(cx - s * 0.25, s * 0.05); ctx.lineTo(cx + s * 0.25, s * 0.05); ctx.lineTo(cx, f - s * 0.02); ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.stroke();
+      }
+    }
+  }
+
+  drawIdle(t) {
+    const { ctx, dpr } = this;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, this.cw, this.ch);
+    this.drawFrame(t, null);
+    const { f, s } = this;
+    rr(ctx, f, f, W * s, H * s, s * 0.18);
+    ctx.fillStyle = '#23263a';
+    ctx.fill();
+  }
+
+  drawNext(queue) {
+    const { nctx: ctx, dpr, ncw, nch } = this;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, ncw, nch);
+    const slot = ncw / 3;
+    queue.slice(0, 3).forEach((key, i) => {
+      const sh = SHAPES[key];
+      const w = Math.max(...sh.cells.map(c => c[0])) + 1, h = Math.max(...sh.cells.map(c => c[1])) + 1;
+      const cs = Math.min(i === 0 ? 11 : 8.5, (slot - 6) / w, (nch - 6) / h);
+      const ox = i * slot + (slot - w * cs) / 2, oy = (nch - h * cs) / 2;
+      if (i === 0) { rr(ctx, 1, 1, slot - 2, nch - 2, 8); ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fill(); }
+      for (const [cx, cy] of sh.cells) drawCell(ctx, ox + cx * cs, oy + cy * cs, cs, sh.color, i === 0 ? 1 : 0.7);
+    });
+  }
+}
