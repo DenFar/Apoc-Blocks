@@ -50,3 +50,7 @@ python3 -m http.server 8000
 - Акт II «Ковчег» (стакан 20×12), акт III (два стакана, фигуры по очереди).
 - Обёртка Capacitor, AdMob + согласие GDPR (UMP), покупка «без рекламы».
 - Ачивка «Over the top!».
+
+## Один файл
+
+`python3 tools/bundle.py . "Apocalyptic Blocks.html"` собирает игру в один HTML, который открывается без сервера.
