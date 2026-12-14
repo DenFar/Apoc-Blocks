@@ -60,6 +60,11 @@ function zap(g, d) {
   g.sfx('zap');
 }
 
+function pieceAt(g, x, y) {
+  const p = g.piece;
+  return !!p && p.cells.some(([cx, cy]) => p.x + cx === x && p.y + cy === y);
+}
+
 function hitsPiece(g, cells, px, py) {
   const p = g.piece;
   if (!p) return false;
@@ -67,10 +72,14 @@ function hitsPiece(g, cells, px, py) {
   return cells.some(([cx, cy]) => set.has((px + cx) + ',' + (py + cy)));
 }
 
+// При ударе метеорит рассыпается: каждый обломок падает по своей колонке до первой опоры.
+// Так он засыпает верх стакана, а не висит целым куском над дырами.
 function landMeteor(g, mt) {
-  for (const [cx, cy] of mt.cells) {
-    const x = mt.x + cx, y = mt.y + cy;
-    if (y < HIDDEN) continue; // сгорел в атмосфере — над стаканом не копим
+  const cells = mt.cells.map(([cx, cy]) => [mt.x + cx, mt.y + cy]).sort((a, b) => b[1] - a[1]);
+  for (let [x, y] of cells) {
+    if (y < 0) continue;
+    while (y + 1 < HT && !g.grid[y + 1][x] && !pieceAt(g, x, y + 1)) y++;
+    if (y < HIDDEN || g.grid[y][x]) continue; // сгорел в атмосфере — над стаканом не копим
     g.grid[y][x] = METEOR;
     g.burst(x + 0.5, y + 0.5, '#ff8a3d', 6);
   }
@@ -212,7 +221,7 @@ const DEFS = {
     safe: f => f >= 4,
     warnStart(g, m) {
       const l = g.lvl('net');
-      const n = Math.min(6, [4, 3, 2, 1][l] + Math.floor(g.mission / 3) + (m.boost ? 1 : 0));
+      const n = Math.min(6, [3, 2, 2, 1][l] + Math.floor(g.mission / 3) + (m.boost ? 1 : 0));
       const shapes = [[[0, 0]], [[0, 0], [1, 0]], [[0, 0], [0, 1]], [[0, 0], [1, 0], [2, 0]], [[0, 0], [0, 1], [1, 1]], [[0, 0], [1, 0], [0, 1]]];
       m.meteors = [];
       const cols = new Set();
@@ -240,9 +249,15 @@ const DEFS = {
           const ny = mt.y + 1;
           if (B.collides(g.grid, mt.cells, mt.x, ny)) { landMeteor(g, mt); break; }
           if (hitsPiece(g, mt.cells, mt.x, ny)) {
-            // Метеорит разбивается о падающую фигуру и ей не вредит.
-            for (const [cx, cy] of mt.cells) g.burst(mt.x + cx + 0.5, mt.y + cy + 0.5, '#ff8a3d', 5);
-            g.sfx('impact');
+            // Метеорит сгорает о падающую фигуру: ей не вредит, игроку — бонус.
+            for (const [cx, cy] of mt.cells) {
+              g.burst(mt.x + cx + 0.5, mt.y + cy + 0.5, '#ffd166', 10);
+              g.flashes.push({ x: mt.x + cx, y: mt.y + cy, life: 0.5, color: '#fff3b0' });
+            }
+            const bonus = g.addScore(50 * mt.cells.length);
+            g.addText(mt.x + 1, mt.y + 1, 'Сбит! +' + bonus, '#ffd166');
+            g.shake = Math.max(g.shake, 0.2);
+            g.sfx('intercept');
             mt.state = 'done';
             break;
           }

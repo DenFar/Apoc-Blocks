@@ -85,6 +85,7 @@ export function sfx(name) {
     case 'anomWarn': tone(90, 3.2, 'sine', 0.16, 150); tone(94, 3.2, 'sine', 0.16, 156); tone(700, 3.0, 'triangle', 0.025, 350); break;
     case 'warp': tone(160, 0.8, 'sawtooth', 0.05, 520); tone(240, 0.8, 'sine', 0.08, 110); break;
     case 'morph': tone(880, 0.12, 'square', 0.06, 440); tone(1320, 0.1, 'triangle', 0.05, null, 0.06); break;
+    case 'intercept': noise(0.25, 0.3, 'bandpass', 2500, 0, 600); [784, 1175].forEach((f, i) => tone(f, 0.12, 'square', 0.07, null, i * 0.07)); break;
     case 'click': tone(520, 0.05, 'triangle', 0.08); break;
     case 'build': [392, 523, 659].forEach((f, i) => tone(f, 0.12, 'square', 0.07, null, i * 0.07)); noise(0.15, 0.2, 'bandpass', 1500); break;
   }
