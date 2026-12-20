@@ -173,6 +173,18 @@ body.morphing .ctl [data-act=soft], body.morphing .ctl [data-act=hard] { opacity
 .maxed { font-weight: 900; color: #2e8b57; padding: 0 6px; }
 .build { min-width: 64px; }
 
+/* Азот */
+.icon-btn.nitro { position: relative; width: 52px; background: #cfefff; }
+.icon-btn.nitro .ic svg { width: 22px; height: 22px; display: block; }
+.icon-btn.nitro b { position: absolute; right: -6px; top: -8px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--ink); color: #9fe8ff; font-size: 12px; line-height: 20px; }
+.icon-btn.nitro i { position: absolute; bottom: -16px; left: 0; right: 0; font-style: normal; font-size: 11px; font-weight: 800; color: #9fe8ff; }
+.icon-btn.nitro.active { background: #6fd3ff; box-shadow: 0 3px 0 var(--ink), 0 0 12px #9fe8ff; }
+.icon-btn.nitro:disabled { opacity: .45; }
+.nitro-row { display: flex; align-items: center; gap: 10px; background: #dff4ff; border: 3px solid var(--ink); border-radius: 14px; padding: 8px 10px; text-align: left; }
+.nitro-row .ni svg { width: 32px; height: 32px; display: block; }
+.nitro-row small { display: block; font-size: 12px; opacity: .7; }
+.row.eq .btn small { display: block; }
+
 /* Сложность */
 .diff { display: flex; gap: 6px; }
 .diff .btn { flex: 1; padding: 7px 4px; font-size: 14px; display: flex; flex-direction: column; align-items: center; }

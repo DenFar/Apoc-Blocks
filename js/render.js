@@ -271,6 +271,17 @@ export class Renderer {
 
     if (m.magma > 0) this.drawMagma(t, m.magma, fx, fy);
 
+    if (g.nitro > 0) { // иней по краям, пока действует азот
+      const a = Math.min(1, g.nitro / 3);
+      for (const [x0, y0, x1, y1, rx, ry, rw, rh] of [[fx, 0, fx + s * 1.2, 0, fx, fy, s * 1.2, fh], [fx + fw, 0, fx + fw - s * 1.2, 0, fx + fw - s * 1.2, fy, s * 1.2, fh]]) {
+        const gr = ctx.createLinearGradient(x0, y0, x1, y1);
+        gr.addColorStop(0, `rgba(170,235,255,${0.45 * a})`);
+        gr.addColorStop(1, 'rgba(170,235,255,0)');
+        ctx.fillStyle = gr;
+        ctx.fillRect(rx, ry, rw, rh);
+      }
+    }
+
     if (m.curId === 'radiation') {
       const a = m.phase === 'warn' ? 0.05 + 0.05 * Math.sin(t * 8) : 0.16 + 0.06 * Math.sin(t * 25);
       ctx.fillStyle = `rgba(140,255,60,${a})`;

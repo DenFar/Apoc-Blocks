@@ -1,5 +1,5 @@
 // Одна партия (миссия): стакан, падающая фигура, очки, катаклизмы.
-import { W, H, HIDDEN, HT, DIFF } from './config.js';
+import { W, H, HIDDEN, HT, DIFF, NITRO_SEC, NITRO_SLOW } from './config.js';
 import * as B from './board.js';
 import { SHAPES, rotateCW, bounds, normalize, Randomizer } from './pieces.js';
 import { CataclysmManager } from './cataclysms.js';
@@ -16,6 +16,7 @@ export class Game {
     this.diff = DIFF[diff] ? diff : 'normal';
     this.d = DIFF[this.diff];
     this.raw = 0; // очки без множителя сложности — из них считаются ресурсы
+    this.nitro = 0; // секунд азота осталось
     this.isTutorial = tutorial;
     this.mods = modules;
     this.sfx = sfx;
@@ -58,6 +59,14 @@ export class Game {
 
   get boosted() { return this.pressure >= this.d.boostAt; }
 
+  useNitro() {
+    if (this.state !== 'play' && this.state !== 'clearing') return false;
+    this.nitro += NITRO_SEC;
+    this.sfx('nitro');
+    this.addText(W / 2, HIDDEN + 2, 'Азот! Падение медленнее', '#9fe8ff');
+    return true;
+  }
+
   addScore(pts) {
     this.raw += pts;
     const shown = Math.round(pts * this.d.score);
@@ -69,7 +78,8 @@ export class Game {
     if (this.isTutorial) return this.softDrop ? 45 : 900;
     const [start, perLine, perMission, min] = this.d.fall;
     const byProgress = Math.max(min, start - this.lines * perLine - this.mission * perMission);
-    const base = Math.max(140, byProgress * (1 - this.d.speedup * this.pressure));
+    // Азот замедляет только падение: сдвиги вбок и метеориты не трогает.
+    const base = Math.max(140, byProgress * (1 - this.d.speedup * this.pressure)) * (this.nitro > 0 ? NITRO_SLOW : 1);
     return this.softDrop ? Math.min(base, 45) : base;
   }
 
@@ -355,6 +365,7 @@ export class Game {
     if (this.state !== 'play') return;
     this.time += dt;
     if (!this.tut) this.pressure = Math.min(1, this.pressure + dt / this.d.fill);
+    if (this.nitro > 0) { this.nitro = Math.max(0, this.nitro - dt); if (!this.nitro) this.sfx('nitroEnd'); }
     this.cat.update(dt);
     this.tut?.update(dt);
     if (this.state !== 'play') return;

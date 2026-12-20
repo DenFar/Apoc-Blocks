@@ -6,7 +6,7 @@ import { bindInput } from './input.js';
 import * as M from './meta.js';
 import { CAT_INFO, availableFor, newThreatFor } from './cataclysms.js';
 import { ICONS, dogSVG, dogSuitSVG } from './icons.js';
-import { DIFF } from './config.js';
+import { DIFF, NITRO_DAILY, NITRO_AD, NITRO_AD_PER_DAY, NITRO_PACK } from './config.js';
 
 const $ = s => document.querySelector(s);
 const DEBUG = new URLSearchParams(location.search).has('debug');
@@ -31,6 +31,38 @@ layout();
 
 bindInput({ getGame: () => game, fieldEl: $('#field'), cellSize: () => renderer.s, onPause: togglePause });
 $('#pauseBtn').addEventListener('click', togglePause);
+$('#nitroBtn .ic').innerHTML = ICONS.nitro;
+function useNitro() {
+  if (!game || game.isTutorial || save.nitro <= 0) return;
+  if (!game.useNitro()) return;
+  save.nitro--;
+  save.pure = false;
+  persist();
+}
+$('#nitroBtn').addEventListener('pointerdown', e => { e.preventDefault(); useNitro(); });
+window.addEventListener('keydown', e => { if (e.code === 'KeyN') useNitro(); });
+
+function nitroHud() {
+  const g = game, on = g && !g.isTutorial;
+  $('#nitroBtn').classList.toggle('hidden', !on);
+  if (!on) return;
+  $('#nitroCount').textContent = save.nitro;
+  $('#nitroTime').textContent = g.nitro > 0 ? Math.ceil(g.nitro) + 'с' : '';
+  $('#nitroBtn').classList.toggle('active', g.nitro > 0);
+  $('#nitroBtn').disabled = save.nitro <= 0;
+}
+
+// Ежедневные бесплатные капсулы (по локальной дате).
+function todayStr() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
+function dailyNitro() {
+  const t = todayStr();
+  if (save.nitroDay === t) return false;
+  save.nitroDay = t;
+  save.nitroAds = 0;
+  save.nitro += NITRO_DAILY;
+  persist();
+  return true;
+}
 
 // ---------- Игровой цикл ----------
 let last = performance.now();
@@ -42,6 +74,7 @@ function frame(now) {
     renderer.draw(game, now / 1000);
     hud();
     alarm(game.pressure, game.boosted, game.d.boostAt);
+    nitroHud();
     tip();
     document.body.classList.toggle('morphing', game.morphing);
   } else {
@@ -118,6 +151,8 @@ function showMenu() {
   $('#mult').classList.add('hidden');
   alarm(0, false);
   document.body.classList.remove('morphing');
+  $('#nitroBtn').classList.add('hidden');
+  const gift = dailyNitro();
   const ready = M.readiness(save), pct = Math.round(ready * 100);
   const nt = newThreatFor(save.mission);
   let notice;
@@ -139,6 +174,14 @@ function showMenu() {
     ${save.diff === 'hard' && save.hardOnly && !done ? '<div class="muted">Пройди весь бункер на «Сложно» — получишь кое-что латунное.</div>' : ''}
     <button class="btn big" id="bPlay">Миссия ${save.mission + 1}</button>
     <button class="btn" id="bBunker">Строить бункер</button>
+    <div class="nitro-row">
+      <span class="ni">${ICONS.nitro}</span>
+      <span><b>Жидкий азот: ${save.nitro}</b><small>${gift ? `+${NITRO_DAILY} сегодня в подарок · ` : ''}капсула = 30 с медленного падения</small></span>
+    </div>
+    <div class="row eq">
+      <button class="btn small ad" id="bNitroAd" ${save.nitroAds >= NITRO_AD_PER_DAY ? 'disabled' : ''}>Реклама: +${NITRO_AD}<small>${NITRO_AD_PER_DAY - save.nitroAds} из ${NITRO_AD_PER_DAY} сегодня</small></button>
+      <button class="btn small" id="bNitroPack">Пак ×${NITRO_PACK}<small>покупка</small></button>
+    </div>
     <button class="btn small" id="bSlots">Игра ${meta.current} из ${M.SLOTS} · сменить или начать заново</button>
     <div class="row">
       <button class="btn small" id="bSound">${meta.muted ? 'Звук: выкл' : 'Звук: вкл'}</button>
@@ -148,6 +191,8 @@ function showMenu() {
     ${save.best ? `<div class="muted">Рекорд: ${save.best}</div>` : ''}
   `, () => {
     on('#bPlay', startMission);
+    on('#bNitroAd', () => showAd(() => { save.nitroAds++; save.nitro += NITRO_AD; persist(); showMenu(); }));
+    on('#bNitroPack', () => showAd(() => { save.nitro += NITRO_PACK; persist(); showMenu(); }, 'Покупка', 'Здесь будет оплата через магазин приложений'));
     overlay.querySelectorAll('[data-diff]').forEach(b => b.addEventListener('click', () => { save.diff = b.dataset.diff; persist(); showMenu(); }));
     on('#bBunker', showBunker);
     on('#bHelp', showHelp);
@@ -225,6 +270,7 @@ function showHelp() {
       <li>Перед катаклизмом мигает рамка и звучит сирена — у тебя есть пара секунд подготовиться.</li>
       <li>Во время катаклизма и сразу после него линии дают <b>×2 очков</b>.</li>
       <li>Во время <b>гравитационной аномалии</b> фигура может перестроиться на лету. Пока она дрожит, она не падает и не прилипает, а кнопки вниз не работают.</li>
+      <li><b>Жидкий азот</b> (снежинка вверху, клавиша N): 30 секунд фигуры падают в 1,6 раза медленнее. На сдвиги вбок и метеориты не действует. ${NITRO_DAILY} капсулы в день бесплатно.</li>
       <li><b>Тревога</b> растёт, пока ты не собираешь линии. Чем она выше, тем чаще катаклизмы и быстрее падают фигуры, а за отметкой 70% катаклизмы ещё и сильнее. Линия снимает тревогу, но линия под ×2 — вдвое слабее.</li>
       <li>Собери нужное число линий, получи ресурсы и строй защиту: она ослабляет катаклизмы.</li>
     </ul>
@@ -348,12 +394,12 @@ function showResult(r) {
 }
 
 // Заглушка рекламы: здесь потом будет вызов рекламного SDK.
-function showAd(done) {
+function showAd(done, title = 'Реклама', text = 'Здесь будет ролик рекламной сети') {
   const el = $('#ad');
   el.classList.remove('hidden');
   let n = 3;
   const tick = () => {
-    el.innerHTML = `<div class="adbox"><b>Реклама</b><span>Здесь будет ролик рекламной сети</span><span class="cd">${n}</span></div>`;
+    el.innerHTML = `<div class="adbox"><b>${title}</b><span>${text} (заглушка)</span><span class="cd">${n}</span></div>`;
     if (n-- <= 0) { el.classList.add('hidden'); done(); return; }
     setTimeout(tick, 1000);
   };
