@@ -6,7 +6,7 @@ import { bindInput } from './input.js';
 import * as M from './meta.js';
 import { CAT_INFO, availableFor, newThreatFor } from './cataclysms.js';
 import { ICONS, dogSVG, dogSuitSVG, dogFrozenSVG, dogPortalSVG, dogStairsSVG } from './icons.js';
-import { DIFF, NITRO_DAILY, NITRO_AD, NITRO_AD_PER_DAY, NITRO_PACK, LOSS_RES_SHARE, LOSS_GRACE_STREAK } from './config.js';
+import { DIFF, NITRO_DAILY, NITRO_AD, NITRO_AD_PER_DAY, NITRO_PACK, LOSS_RES_SHARE, LOSS_GRACE_STREAK, WHEEL, WHEEL_FREE, WHEEL_ADS, CAPSULE_PACK } from './config.js';
 
 const $ = s => document.querySelector(s);
 const DEBUG = new URLSearchParams(location.search).has('debug');
@@ -69,6 +69,7 @@ function nitroHud() {
   $('#nitroTime').textContent = g.nitro > 0 ? Math.ceil(g.nitro) + 'с' : '';
   $('#nitroBtn').classList.toggle('active', g.nitro > 0);
   $('#nitroBtn').disabled = save.nitro <= 0;
+  if (save.nitro !== nitroHud.last) { nitroHud.last = save.nitro; renderStock(); }
 }
 
 // Ежедневные бесплатные капсулы (по локальной дате).
@@ -161,7 +162,7 @@ function persistMeta() { M.saveMeta(meta); }
 
 function resetHud() {
   game = null;
-  document.body.classList.remove('tutorial', 'morphing', 'ready');
+  document.body.classList.remove('tutorial', 'morphing', 'ready', 'playing');
   tip();
   lastHud = '';
   $('#banner').classList.add('hidden');
@@ -203,18 +204,18 @@ function showMenu() {
     <button class="btn big" id="bPlay">Миссия ${save.mission + 1}</button>
     <button class="btn" id="bBunker">Строить бункер</button>
     <div class="nitro-row">
-      <span class="ni">${ICONS.nitro}</span>
-      <span><b>Жидкий азот: ${save.nitro}</b><small>${gift ? `+${NITRO_DAILY} сегодня в подарок · ` : ''}капсула = 30 с медленного падения</small></span>
+      <span class="ni">${ICONS.nitro}</span><span><b>Азот: ${save.nitro}</b><small>${gift ? `+${NITRO_DAILY} сегодня в подарок` : '30 с медленного падения'}</small></span>
+      <span class="ni">${ICONS.capsule}</span><span><b>Капсулы: ${save.capsules}</b><small>отмена проигрыша</small></span>
     </div>
     <div class="row eq">
-      <button class="btn small ad" id="bNitroAd" ${save.nitroAds >= NITRO_AD_PER_DAY ? 'disabled' : ''}>Реклама: +${NITRO_AD}<small>${NITRO_AD_PER_DAY - save.nitroAds} из ${NITRO_AD_PER_DAY} сегодня</small></button>
-      <button class="btn small" id="bNitroPack">Пак ×${NITRO_PACK}<small>покупка</small></button>
+      <button class="btn small icon-label" id="bWheel">${ICONS.wheel}<span>Колесо${wheelState().free > 0 ? ' <i class="dot"></i>' : ''}<small>${wheelState().free > 0 ? 'бесплатная прокрутка!' : 'ещё ' + wheelState().ads + ' за рекламу'}</small></span></button>
+      <button class="btn small icon-label" id="bShop">${ICONS.shop}<span>Магазин<small>азот, капсулы</small></span></button>
     </div>
     ${save.best ? `<div class="muted">Рекорд: ${save.best}</div>` : ''}
   `, () => {
     on('#bPlay', showReady);
-    on('#bNitroAd', () => showAd(() => { save.nitroAds++; save.nitro += NITRO_AD; persist(); showMenu(); }));
-    on('#bNitroPack', () => showAd(() => { save.nitro += NITRO_PACK; persist(); showMenu(); }, 'Покупка', 'Здесь будет оплата через магазин приложений'));
+    on('#bWheel', () => showWheel(showMenu));
+    on('#bShop', () => showShop(showMenu));
     overlay.querySelectorAll('[data-diff]').forEach(b => b.addEventListener('click', () => { save.diff = b.dataset.diff; persist(); showMenu(); }));
     on('#bBunker', showBunker);
     on('#bSettings', showSettings);
@@ -257,6 +258,113 @@ function showSettings() {
     const vib = overlay.querySelector('#sVib');
     if (!canVibrate) vib.disabled = true;
     bind('sVib', 'vibrate', el => { if (el.checked) haptic('alarm'); });
+  });
+}
+
+// ---------- Запасы, колесо фортуны, магазин ----------
+function renderStock() {
+  const st = wheelState();
+  $('#stock').innerHTML = `
+    <div class="stk"><span class="si">${ICONS.nitro}</span><b>${save.nitro}</b><small>азот</small></div>
+    <div class="stk"><span class="si">${ICONS.capsule}</span><b>${save.capsules}</b><small>капсулы</small></div>
+    <button class="stk stk-btn" id="sWheel"><span class="si">${ICONS.wheel}</span><small>колесо</small>${st.free > 0 ? '<i class="dot"></i>' : ''}</button>
+    <button class="stk stk-btn" id="sShop"><span class="si">${ICONS.shop}</span><small>магазин</small></button>`;
+  $('#sWheel').addEventListener('click', () => { sfx('click'); showWheel(showReady); });
+  $('#sShop').addEventListener('click', () => { sfx('click'); showShop(showReady); });
+}
+
+function wheelState() {
+  const t = todayStr();
+  if (meta.wheelDay !== t) { meta.wheelDay = t; meta.wheelFree = 0; meta.wheelAds = 0; persistMeta(); }
+  return { free: WHEEL_FREE - meta.wheelFree, ads: WHEEL_ADS - meta.wheelAds, adFree: meta.adFreeDay === t };
+}
+
+const PRIZE = {
+  res: { icon: 'res', color: '#ffb85c', name: n => `${n} ресурсов` },
+  nitro: { icon: 'nitro', color: '#a8e6ff', name: n => `азот ×${n}` },
+  cap: { icon: 'capsule', color: '#d9c6ff', name: n => `капсула времени ×${n}` },
+};
+
+function wheelSVG() {
+  const R = 100, n = WHEEL.length, step = 360 / n;
+  const pt = (a, r) => { const t = (a - 90) * Math.PI / 180; return [r * Math.cos(t), r * Math.sin(t)]; };
+  return `<svg viewBox="-108 -108 216 216">${WHEEL.map((w, i) => {
+    const [x0, y0] = pt(i * step, R), [x1, y1] = pt((i + 1) * step, R), mid = i * step + step / 2;
+    const fill = w.jackpot ? '#ffd166' : PRIZE[w.t].color;
+    const icon = ICONS[PRIZE[w.t].icon].replace('<svg viewBox="0 0 24 24">', '<svg x="-10" y="-22" width="20" height="20" viewBox="0 0 24 24">');
+    return `<path d="M0 0 L${x0.toFixed(1)} ${y0.toFixed(1)} A${R} ${R} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)} Z" fill="${fill}" stroke="#1d1b2e" stroke-width="2.5"/>
+      <g transform="rotate(${mid}) translate(0 -66)">${icon}<text y="12" text-anchor="middle" font-size="${w.jackpot ? 17 : 15}" font-weight="900" fill="#1d1b2e">${w.t === 'res' ? w.n : '×' + w.n}</text></g>`;
+  }).join('')}<circle r="${R}" fill="none" stroke="#1d1b2e" stroke-width="5"/><circle r="15" fill="#ff5a32" stroke="#1d1b2e" stroke-width="4"/></svg>`;
+}
+
+let wheelRot = 0;
+function showWheel(back, won) {
+  const st = wheelState();
+  const canFree = st.free > 0, canAd = st.ads > 0;
+  show(`
+    <h2>Колесо фортуны</h2>
+    <div class="wheel-wrap"><div class="pointer"></div><div id="wheel" style="transform: rotate(${wheelRot}deg)">${wheelSVG()}</div></div>
+    ${won ? `<div class="notice done"><b>Выпало: ${PRIZE[won.t].name(won.n)}!</b></div>` : ''}
+    <div class="muted">Все 12 секторов одинаковые: шанс каждого приза — 1 из 12.</div>
+    <button class="btn big" id="bSpin" ${canFree || canAd ? '' : 'disabled'}>${canFree ? 'Крутить бесплатно' : canAd ? `Крутить за рекламу · ${st.ads} из ${WHEEL_ADS}` : 'Завтра снова'}</button>
+    ${st.adFree ? '<div class="notice done">Колесо прокручено до конца — сегодня без принудительной рекламы.</div>'
+      : `<div class="muted">Прокрути все ${WHEEL_FREE + WHEEL_ADS} раз — и до конца дня без принудительной рекламы.</div>`}
+    <button class="btn small" id="bBack">Назад</button>
+  `, () => {
+    on('#bBack', back);
+    on('#bSpin', () => {
+      if (canFree) { meta.wheelFree++; persistMeta(); spin(back); }
+      else if (canAd) showAd(() => { meta.wheelAds++; persistMeta(); spin(back); });
+    });
+  });
+}
+
+function spin(back) {
+  const idx = Math.floor(Math.random() * WHEEL.length), step = 360 / WHEEL.length;
+  const want = (360 - (idx * step + step / 2)) % 360;          // сектор idx под стрелкой
+  const cur = ((wheelRot % 360) + 360) % 360;
+  wheelRot += 360 * 5 + ((want - cur + 360) % 360) + (Math.random() - 0.5) * step * 0.7;
+  overlay.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  const el = overlay.querySelector('#wheel');
+  el.style.transition = 'transform 4s cubic-bezier(.15,.7,.2,1)';
+  requestAnimationFrame(() => { el.style.transform = `rotate(${wheelRot}deg)`; });
+  sfx('rotate');
+  setTimeout(() => {
+    const w = WHEEL[idx];
+    if (w.t === 'res') save.res += w.n;
+    if (w.t === 'nitro') save.nitro += w.n;
+    if (w.t === 'cap') save.capsules += w.n;
+    persist();
+    if (wheelState().free + wheelState().ads <= 0) { meta.adFreeDay = todayStr(); persistMeta(); }
+    sfx(w.jackpot ? 'win' : 'build');
+    haptic(w.jackpot ? 'win' : 'clear1');
+    showWheel(back, w);
+  }, 4100);
+}
+
+function showShop(back) {
+  const left = NITRO_AD_PER_DAY - save.nitroAds;
+  const buy = (title, fn) => showAd(() => { fn(); persist(); persistMeta(); showShop(back); }, 'Покупка', 'Здесь будет оплата через магазин приложений');
+  show(`
+    <h2>Магазин</h2>
+    <div class="nitro-row">
+      <span class="ni">${ICONS.nitro}</span><span><b>Азот: ${save.nitro}</b></span>
+      <span class="ni">${ICONS.capsule}</span><span><b>Капсулы: ${save.capsules}</b></span>
+    </div>
+    <div class="shop">
+      <div class="item"><span class="ni">${ICONS.nitro}</span><span><b>Азот ×${NITRO_AD}</b><small>за рекламу · ${left} из ${NITRO_AD_PER_DAY} сегодня</small></span><button class="btn small ad" id="bNAd" ${left > 0 ? '' : 'disabled'}>Смотреть</button></div>
+      <div class="item"><span class="ni">${ICONS.nitro}</span><span><b>Азот ×${NITRO_PACK}</b><small>пак</small></span><button class="btn small" id="bNPack">Купить</button></div>
+      <div class="item"><span class="ni">${ICONS.capsule}</span><span><b>Капсулы времени ×${CAPSULE_PACK}</b><small>отмена проигрыша без рекламы</small></span><button class="btn small" id="bCPack">Купить</button></div>
+      <div class="item"><span class="ni">${ICONS.pause}</span><span><b>Без рекламы</b><small>навсегда; награды за ролики — сразу, без просмотра</small></span>${meta.noAds ? '<span class="maxed">Куплено</span>' : '<button class="btn small" id="bNoAds">Купить</button>'}</div>
+    </div>
+    <div class="muted">Покупки пока заглушки: деньги не списываются.</div>
+    <button class="btn" id="bBack">Назад</button>
+  `, () => {
+    on('#bBack', back);
+    on('#bNAd', () => showAd(() => { save.nitroAds++; save.nitro += NITRO_AD; persist(); showShop(back); }));
+    on('#bNPack', () => buy('', () => { save.nitro += NITRO_PACK; }));
+    on('#bCPack', () => buy('', () => { save.capsules += CAPSULE_PACK; }));
+    on('#bNoAds', () => buy('', () => { meta.noAds = true; }));
   });
 }
 
@@ -377,12 +485,13 @@ function showReady() {
   el.innerHTML = `
     <div class="ready-card">
       <b>Миссия ${save.mission + 1}</b> · ${DIFF[save.diff].name} · цель: ${target} линий
-      <small>${nt ? `Новая угроза: ${CAT_INFO[nt].name.toLowerCase()}. ` : ''}Угрозы: ${threats}.${save.nitro ? ` Азот: ${save.nitro} шт.` : ''}</small>
+      <small>${nt ? `Новая угроза: ${CAT_INFO[nt].name.toLowerCase()}. ` : ''}Угрозы: ${threats}.</small>
       ${save.damaged ? `<small class="dmg">Не работает после обрушения: «${M.MODULES.find(m => m.id === save.damaged).name}». Починится после этой миссии.</small>` : ''}
     </div>
     <button class="btn big start" id="bStart">Старт</button>
     <button class="btn small" id="bReadyBack">Назад в меню</button>`;
   el.classList.remove('hidden');
+  renderStock();
   el.querySelector('#bStart').addEventListener('click', () => { sfx('click'); startMission(); });
   el.querySelector('#bReadyBack').addEventListener('click', () => { sfx('click'); showMenu(); });
 }
@@ -532,6 +641,8 @@ function startMission() {
   hide();
   resetHud();
   setMusicMode('game');
+  document.body.classList.add('playing');
+  renderStock();
   game = new Game({ mission: save.mission, modules: { ...save.modules, ...(save.damaged ? { [save.damaged]: 0 } : {}) }, diff: save.diff, sfx: gameSfx, onEnd: r => setTimeout(() => showResult(r), 700) });
   if (DEBUG) window.__game = game;
 }
@@ -587,11 +698,14 @@ function showResult(r) {
       <h2>Бункер завален!</h2>
       <div class="score-big">${r.score}</div>
       <div class="muted">очков · линий: ${r.lines} из ${game.target} · ${dname}</div>
-      ${game.capsuleUsed ? '' : `<button class="btn ad" id="bCapsule">Капсула времени<br><small>реклама · пустой стакан, очки сохраняются</small></button>`}
+      ${game.capsuleUsed ? '' : `${save.capsules > 0 ? `<button class="btn cap" id="bCapItem">Капсула времени · у тебя ${save.capsules}<br><small>пустой стакан, очки сохраняются</small></button>` : ''}
+      <button class="btn ad" id="bCapsule">Капсула времени за рекламу<br><small>пустой стакан, очки сохраняются</small></button>`}
       <button class="btn" id="bHalf">Забрать половину: +${half}</button>
       ${penaltyText(pen)}
     `, () => {
-      on('#bCapsule', () => showAd(() => { hide(); game.useCapsule(); save.capsulesUsed = (save.capsulesUsed || 0) + 1; persist(); checkAch(); }));
+      const rewind = () => { hide(); game.useCapsule(); save.capsulesUsed = (save.capsulesUsed || 0) + 1; persist(); checkAch(); };
+      on('#bCapItem', () => { save.capsules--; rewind(); });
+      on('#bCapsule', () => showAd(rewind));
       on('#bHalf', () => { save.res += half; save.damaged = null; applyLossPenalty(pen); showMenu(); });
     });
   }
@@ -599,6 +713,7 @@ function showResult(r) {
 
 // Заглушка рекламы: здесь потом будет вызов рекламного SDK.
 function showAd(done, title = 'Реклама', text = 'Здесь будет ролик рекламной сети') {
+  if (meta.noAds && title === 'Реклама') { done(); return; } // купившим «без рекламы» награды — без роликов
   const el = $('#ad');
   el.classList.remove('hidden');
   let n = 3;

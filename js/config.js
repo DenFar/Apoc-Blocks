@@ -35,6 +35,17 @@ export const NITRO_AD = 3;         // за один рекламный роли�
 export const NITRO_AD_PER_DAY = 2; // роликов в сутки
 export const NITRO_PACK = 10;      // пак за деньги
 
+// Колесо фортуны: 12 равных секторов, шанс каждого — 1/12. Только бесплатно и за рекламу, никогда за деньги.
+// t: res — ресурсы, nitro — азот, cap — капсула времени.
+export const WHEEL = [
+  { t: 'res', n: 30 }, { t: 'nitro', n: 1 }, { t: 'res', n: 50 }, { t: 'cap', n: 1 },
+  { t: 'res', n: 100 }, { t: 'res', n: 300, jackpot: true }, { t: 'res', n: 75 }, { t: 'nitro', n: 1 },
+  { t: 'res', n: 30 }, { t: 'nitro', n: 2 }, { t: 'res', n: 50 }, { t: 'cap', n: 1 },
+];
+export const WHEEL_FREE = 1;   // бесплатных прокруток в сутки
+export const WHEEL_ADS = 5;    // ещё столько — по ролику за каждую
+export const CAPSULE_PACK = 3; // пак капсул времени за деньги
+
 export const DIFF = {
   easy:   { name: 'Легко',     penalty: 'none',   score: 1,   fall: [950, 7, 8, 320],   fill: 85, gap: 13, first: 15, interval: 1.35, speedup: 0.1,  boostAt: 0.85 },
   normal: { name: 'Нормально', penalty: 'damage', score: 1.5, fall: [800, 10, 13, 240], fill: 65, gap: 10, first: 12, interval: 1.15, speedup: 0.18, boostAt: 0.75 },

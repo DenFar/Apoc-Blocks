@@ -221,6 +221,42 @@ body.ready #pauseBtn { visibility: hidden; }
 #toast .art { width: 80px; flex: none; } #toast .art .dog { width: 100%; margin: 0; }
 #toast small { display: block; color: #fff; opacity: .8; font-size: 12px; }
 
+/* Запасы рядом со стаканом */
+#stock { position: absolute; z-index: 3; display: none; gap: 6px; }
+body.ready #stock { display: flex; }
+.stk { position: relative; display: flex; align-items: center; gap: 6px; background: var(--cream); color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; padding: 4px 10px; font: inherit; }
+.stk .si svg { width: 24px; height: 24px; display: block; }
+.stk b { font-size: 18px; }
+.stk small { font-size: 11px; opacity: .7; }
+.stk.stk-btn { cursor: pointer; box-shadow: 0 3px 0 var(--ink); }
+.stk.stk-btn:active { transform: translateY(3px); box-shadow: none; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #ff5a32; border: 2px solid var(--ink); }
+.stk .dot { position: absolute; top: -5px; right: -5px; }
+@media (min-width: 760px) and (min-height: 621px) {
+  #stock { left: 12px; top: 8px; flex-direction: column; width: 150px; }
+  body.playing #stock { display: flex; }
+  body.playing #stock .stk-btn { display: none; }
+}
+@media not all and (min-width: 760px) and (min-height: 621px) {
+  #stock { top: 8px; left: 50%; transform: translateX(-50%); flex-wrap: wrap; justify-content: center; width: max-content; max-width: 96%; }
+  #stock small { display: none; }
+}
+
+/* Колесо фортуны и магазин */
+.wheel-wrap { position: relative; width: min(78vw, 300px); align-self: center; }
+#wheel svg { width: 100%; display: block; }
+.pointer { position: absolute; z-index: 2; top: -6px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 14px solid transparent; border-right: 14px solid transparent; border-top: 26px solid var(--ink); }
+.pointer::after { content: ""; position: absolute; left: -9px; top: -24px; border-left: 9px solid transparent; border-right: 9px solid transparent; border-top: 17px solid #ff5a32; }
+.icon-label { display: flex; align-items: center; gap: 8px; text-align: left; }
+.icon-label svg { width: 30px; height: 30px; flex: none; }
+.btn.cap { background: linear-gradient(#e6dbff, #b388ff); }
+.shop { display: flex; flex-direction: column; gap: 8px; }
+.shop .item { display: flex; align-items: center; gap: 10px; background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 8px 10px; text-align: left; }
+.shop .item > span:nth-child(2) { flex: 1; }
+.shop .item small { display: block; font-size: 12px; opacity: .7; }
+.shop .ni svg { width: 30px; height: 30px; display: block; }
+.nitro-row .ni + span { margin-right: 6px; }
+
 /* Азот */
 .icon-btn.nitro { position: relative; width: 52px; background: #cfefff; }
 .icon-btn.nitro .ic svg { width: 22px; height: 22px; display: block; }
