@@ -209,7 +209,7 @@ function showMenu() {
       <span class="ni">${ICONS.capsule}</span><span><b>Капсулы: ${save.capsules}</b><small>отмена проигрыша</small></span>
     </div>
     <div class="row eq">
-      <button class="btn small icon-label" id="bWheel">${ICONS.wheel}<span>Колесо${wheelState().free > 0 ? ' <i class="dot"></i>' : ''}<small>${wheelState().free > 0 ? 'бесплатная прокрутка!' : 'ещё ' + wheelState().ads + ' за рекламу'}</small></span></button>
+      <button class="btn small icon-label" id="bWheel">${ICONS.wheel}<span>Колесо${wheelState().free > 0 ? ' <i class="dot"></i>' : ''}<small>${wheelState().free > 0 ? 'бесплатная прокрутка!' : wheelState().ads > 0 ? 'ещё ' + wheelState().ads + ' за рекламу' : 'завтра снова'}</small></span></button>
       <button class="btn small icon-label" id="bShop">${ICONS.shop}<span>Магазин<small>азот, капсулы</small></span></button>
     </div>
     ${save.best ? `<div class="muted">Рекорд: ${save.best}</div>` : ''}
@@ -579,7 +579,8 @@ function showHelp() {
 
 function showBunker() {
   const pct = Math.round(M.readiness(save) * 100);
-  const known = availableFor(save.mission);
+  // Защита — только от угроз, которые игрок уже видел: из пройденных миссий или встреченных в бою.
+  const known = [...(save.mission > 0 ? availableFor(save.mission - 1) : []), ...(save.met || [])];
   const isKnown = m => m.threats.some(t => known.includes(t));
   const rows = [...M.MODULES].sort((a, b) => isKnown(b) - isKnown(a)).map(m => {
     if (!m.threats.some(t => known.includes(t))) {
@@ -685,6 +686,7 @@ function coach(key) {
 }
 
 function gameEvent(type, id) {
+  if (type === 'warn' && !game.isTutorial && !save.met.includes(id)) { save.met.push(id); persist(); }
   if (type === 'warn') coach(id);
   if (type === 'catEnd') setTimeout(() => { if (game && game.state === 'play') coach('x2'); }, 50);
 }
