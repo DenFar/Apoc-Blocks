@@ -5,7 +5,7 @@ import { initAudio, resumeAudio, setAudioSettings, setMusicMode, setMusicIntensi
 import { bindInput } from './input.js';
 import * as M from './meta.js';
 import { CAT_INFO, availableFor, newThreatFor } from './cataclysms.js';
-import { ICONS, dogSVG, dogSuitSVG } from './icons.js';
+import { ICONS, dogSVG, dogSuitSVG, dogFrozenSVG, dogPortalSVG } from './icons.js';
 import { DIFF, NITRO_DAILY, NITRO_AD, NITRO_AD_PER_DAY, NITRO_PACK } from './config.js';
 
 const $ = s => document.querySelector(s);
@@ -54,7 +54,9 @@ function useNitro() {
   if (!game || game.isTutorial || save.nitro <= 0) return;
   if (!game.useNitro()) return;
   save.nitro--;
+  save.nitroUsed = (save.nitroUsed || 0) + 1;
   persist();
+  checkAch();
 }
 $('#nitroBtn').addEventListener('pointerdown', e => { e.preventDefault(); useNitro(); });
 window.addEventListener('keydown', e => { if (e.code === 'KeyN') useNitro(); });
@@ -193,8 +195,6 @@ function showMenu() {
     <div class="act">Акт I · Бункер · Игра ${meta.current}</div>
     ${dogSVG(done && save.pure)}
     ${done ? `<div class="notice done"><b>Бункер достроен!</b><br>Сейсмологи сообщают о мега-цунами… Акт II «Ковчег» — скоро.</div>` : ''}
-    ${done && save.pure ? `<div class="badge"><b>Over the top!</b> Весь бункер без единого проигрыша.</div>` : ''}
-    ${done && save.hardOnly && save.mission > 0 ? `<div class="badge brass-badge">${dogSuitSVG}<span><b>Brass balls</b><br>Весь бункер построен на «Сложно». Уважение.</span></div>` : ''}
     <div class="res"><span>Ресурсы</span><b>${save.res}</b></div>
     <div class="ready"><span>Готовность бункера: ${pct}%</span><div class="bar"><i style="width:${pct}%"></i></div></div>
     ${notice}
@@ -260,13 +260,62 @@ function showSettings() {
   });
 }
 
+// ---------- Ачивки ----------
+const ACHS = [
+  { id: 'over_the_top', name: 'Over the top!', art: () => dogSVG(true), desc: 'Весь бункер без единого проигрыша.',
+    hint: s => s.pure ? 'Дострой бункер, ни разу не проиграв.' : 'В этой игре уже был проигрыш.', done: s => M.readiness(s) >= 1 && s.pure },
+  { id: 'brass_balls', name: 'Brass balls', art: () => dogSuitSVG, desc: 'Весь бункер построен на «Сложно».',
+    hint: s => s.hardOnly ? 'Проходи все миссии на «Сложно».' : 'В этой игре были миссии не на «Сложно».', done: s => M.readiness(s) >= 1 && s.hardOnly && s.mission > 0 },
+  { id: 'hell_freezes', name: 'Hell Freezes Over', art: () => dogFrozenSVG, desc: 'Использовано 100 капсул жидкого азота.',
+    goal: 100, count: s => s.nitroUsed || 0, done: s => (s.nitroUsed || 0) >= 100 },
+  { id: 'ill_be_back', name: "I'll be back", art: () => dogPortalSVG, desc: 'Использовано 100 капсул времени.',
+    goal: 100, count: s => s.capsulesUsed || 0, done: s => (s.capsulesUsed || 0) >= 100 },
+];
+
+function checkAch() {
+  const fresh = ACHS.filter(a => !save.ach.includes(a.id) && a.done(save));
+  if (!fresh.length) return;
+  for (const a of fresh) save.ach.push(a.id);
+  persist();
+  fresh.forEach((a, i) => setTimeout(() => toast(a), i * 3800));
+}
+
+function toast(a) {
+  const el = $('#toast');
+  el.innerHTML = `<span class="art">${a.art()}</span><span><b>Ачивка: ${a.name}</b><small>${a.desc}</small></span>`;
+  el.classList.remove('hidden');
+  sfx('win');
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => el.classList.add('hidden'), 3500);
+}
+
+function showAchievements() {
+  const rows = ACHS.map(a => {
+    const got = save.ach.includes(a.id);
+    const prog = a.goal ? Math.min(a.goal, a.count(save)) : null;
+    return `<div class="ach ${got ? '' : 'locked'}">
+      <span class="art">${a.art()}</span>
+      <span><b>${a.name}</b><small>${got ? a.desc : (a.goal ? a.desc.replace('Использовано', 'Использовать') : a.hint(save))}</small>
+      ${!got && a.goal ? `<div class="prog"><i style="width:${prog / a.goal * 100}%"></i></div><small>${prog} из ${a.goal}</small>` : ''}</span>
+    </div>`;
+  }).join('');
+  show(`
+    <h2>Ачивки</h2>
+    <div class="muted">Игра ${meta.current}</div>
+    <div class="achs">${rows}</div>
+    <button class="btn" id="bBack">Назад</button>
+  `, () => on('#bBack', showHelpMenu));
+}
+
 function showHelpMenu() {
   show(`
     <h2>Помощь</h2>
     <button class="btn" id="bHelp">Как играть</button>
     <button class="btn" id="bTut">Обучение</button>
+    <button class="btn" id="bAch">Ачивки · ${ACHS.filter(a => save.ach.includes(a.id)).length} из ${ACHS.length}</button>
     <button class="btn small" id="bBack">Назад</button>
   `, () => {
+    on('#bAch', showAchievements);
     on('#bHelp', showHelp);
     on('#bTut', startTutorial);
     on('#bBack', showMenu);
@@ -402,6 +451,7 @@ function showBunker() {
       persist();
       sfx('build');
       showBunker();
+      checkAch();
     }));
   });
 }
@@ -470,7 +520,7 @@ function showResult(r) {
         <button class="btn ad" id="bX2">Реклама ×2<br><b>+${reward * 2}</b></button>
       </div>
     `, () => {
-      const take = amount => { save.res += amount; save.mission++; if (r.diff !== 'hard') save.hardOnly = false; persist(); showMenu(); };
+      const take = amount => { save.res += amount; save.mission++; if (r.diff !== 'hard') save.hardOnly = false; persist(); showMenu(); checkAch(); };
       on('#bTake', () => take(reward));
       on('#bX2', () => showAd(() => take(reward * 2)));
     });
@@ -485,7 +535,7 @@ function showResult(r) {
       ${game.capsuleUsed ? '' : `<button class="btn ad" id="bCapsule">Капсула времени<br><small>реклама · пустой стакан, очки сохраняются</small></button>`}
       <button class="btn" id="bHalf">Забрать половину: +${half}</button>
     `, () => {
-      on('#bCapsule', () => showAd(() => { hide(); game.useCapsule(); }));
+      on('#bCapsule', () => showAd(() => { hide(); game.useCapsule(); save.capsulesUsed = (save.capsulesUsed || 0) + 1; persist(); checkAch(); }));
       on('#bHalf', () => { save.res += half; persist(); showMenu(); });
     });
   }

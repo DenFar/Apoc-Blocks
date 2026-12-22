@@ -9,8 +9,8 @@ export const ICONS = {
   garbage: `<svg viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="6" fill="#d7dae2" stroke="${INK}" stroke-width="1.6"/><path d="M12 4 L17 10 L14 10 L14 14 L10 14 L10 10 L7 10 Z" fill="#ff5a32" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/><rect x="4" y="16" width="16" height="4" rx="1" fill="#8a8f9e" stroke="${INK}" stroke-width="1.3"/><rect x="13" y="16" width="3" height="4" fill="#d7dae2"/></svg>`,
   anomaly: `<svg viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="6" fill="#d9c6ff" stroke="${INK}" stroke-width="1.6"/><path d="M12.5 12 a1.2 1.2 0 1 1 -1.5 -1.2 a3 3 0 1 1 -1.8 4.6 a5.2 5.2 0 1 1 8.6 -5.6" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"/><rect x="15.5" y="4" width="4" height="4" rx="1" fill="#b388ff" stroke="${INK}" stroke-width="1.2" transform="rotate(20 17.5 6)"/></svg>`,
   nitro: `<svg viewBox="0 0 24 24"><g stroke="#1d1b2e" stroke-width="2.6" stroke-linecap="round"><path d="M12 2.5 V21.5 M3.8 7.2 L20.2 16.8 M3.8 16.8 L20.2 7.2"/><path d="M9.5 4 L12 6.5 L14.5 4 M9.5 20 L12 17.5 L14.5 20"/></g></svg>`,
-  gear: `<svg viewBox="0 0 24 24"><path d="M10.3 2.5h3.4l.5 2.6 1.7.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.7 2.6.5v3.4l-2.6.5-.8 1.7 1.5 2.2-2.4 2.4-2.2-1.5-1.7.8-.5 2.6h-3.4l-.5-2.6-1.7-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.7-2.6-.5v-3.4l2.6-.5.8-1.7-1.5-2.2 2.4-2.4 2.2 1.5 1.7-.8z" fill="none" stroke="#1d1b2e" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.3" fill="none" stroke="#1d1b2e" stroke-width="2.2"/></svg>`,
-  help: `<svg viewBox="0 0 24 24"><path d="M8.6 8.8a3.5 3.5 0 1 1 4.9 3.2c-1 .45-1.5 1.1-1.5 2.1v.7" fill="none" stroke="#1d1b2e" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="18.6" r="1.6" fill="#1d1b2e"/></svg>`,
+  gear: `<svg viewBox="0 0 24 24"><path d="M10.3 2.5h3.4l.5 2.6 1.7.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.7 2.6.5v3.4l-2.6.5-.8 1.7 1.5 2.2-2.4 2.4-2.2-1.5-1.7.8-.5 2.6h-3.4l-.5-2.6-1.7-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.7-2.6-.5v-3.4l2.6-.5.8-1.7-1.5-2.2 2.4-2.4 2.2 1.5 1.7-.8z" fill="#ffd166" stroke="#1d1b2e" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.3" fill="#fff3d6" stroke="#1d1b2e" stroke-width="1.6"/></svg>`,
+  help: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#7fdcff" stroke="#1d1b2e" stroke-width="1.6"/><path d="M8.8 9.2a3.3 3.3 0 1 1 4.6 3c-.9.4-1.4 1-1.4 2v.6" fill="none" stroke="#1d1b2e" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="18" r="1.4" fill="#1d1b2e"/></svg>`,
   left: `<svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19" fill="none" stroke="${INK}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   right: `<svg viewBox="0 0 24 24"><path d="M9 5 L16 12 L9 19" fill="none" stroke="${INK}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   rotate: `<svg viewBox="0 0 24 24"><path d="M19 12 A7 7 0 1 1 15.5 5.9" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><path d="M13 2.5 L17.5 5.5 L13.5 9.2" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
@@ -46,10 +46,15 @@ export const dogSuitSVG = `<svg class="dog" viewBox="0 0 230 140" aria-hidden="t
 
 // Такса-талисман (оригинальный рисунок). capBack — кепка козырьком назад.
 export function dogSVG(capBack = false, cls = 'dog') {
+  return `<svg class="${cls}" viewBox="0 0 230 120" aria-hidden="true">${dogBody(capBack)}</svg>`;
+}
+
+// Содержимое рисунка таксы (без обёртки svg), чтобы вставлять в другие сцены.
+export function dogBody(capBack = false) {
   const cap = capBack
     ? `<path d="M150 34 Q170 14 192 32 Z" fill="#ff5a32" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="M152 33 L132 37" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><path d="M152 33 L133 37" stroke="#ff5a32" stroke-width="3.5" stroke-linecap="round"/>`
     : `<path d="M150 34 Q170 14 192 32 Z" fill="#ff5a32" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="M190 32 L210 36" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><path d="M190 32 L209 36" stroke="#ff5a32" stroke-width="3.5" stroke-linecap="round"/>`;
-  return `<svg class="${cls}" viewBox="0 0 230 120" aria-hidden="true">
+  return `
     <path d="M34 66 Q12 60 8 40" stroke="${INK}" stroke-width="11" fill="none" stroke-linecap="round"/>
     <path d="M34 66 Q12 60 8 40" stroke="#a0562a" stroke-width="5" fill="none" stroke-linecap="round"/>
     ${[40, 62, 122, 142].map(x => `<rect x="${x}" y="80" width="14" height="26" rx="6" fill="#8b4a22" stroke="${INK}" stroke-width="4"/>`).join('')}
@@ -61,6 +66,31 @@ export function dogSVG(capBack = false, cls = 'dog') {
     <circle cx="180" cy="44" r="5" fill="${INK}"/><circle cx="182" cy="42" r="1.8" fill="#fff"/>
     <path d="M158 38 Q144 52 152 74 Q162 70 166 50 Z" fill="#6e3516" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
     <path d="M196 70 Q204 74 212 68" stroke="${INK}" stroke-width="3" fill="none" stroke-linecap="round"/>
-    ${cap}
-  </svg>`;
+    ${cap}`;
 }
+
+// «Hell Freezes Over»: такса вмёрзла в глыбу льда, по льду бегут трещины.
+export const dogFrozenSVG = `<svg class="dog" viewBox="0 0 250 150" aria-hidden="true">
+  <defs><linearGradient id="iceG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e6f8ff"/><stop offset="1" stop-color="#8fd3f4"/></linearGradient></defs>
+  <g transform="translate(10 18)" opacity=".9">${dogBody(false)}</g>
+  <rect x="6" y="10" width="238" height="128" rx="14" fill="url(#iceG)" fill-opacity=".62" stroke="${INK}" stroke-width="4"/>
+  <path d="M20 22 L70 24 M24 34 L44 35" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+  <path d="M150 10 L140 40 L156 58 L146 86 M140 40 L120 48 M156 58 L180 64 M198 138 L204 112 L190 96" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M150 10 L140 40 L156 58 L146 86 M198 138 L204 112 L190 96" fill="none" stroke="#3b8fc0" stroke-width="1" stroke-linejoin="round"/>
+  ${[[224, 30], [30, 120], [212, 124]].map(([x, y]) => `<g transform="translate(${x} ${y})" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M0 -8 V8 M-7 -4 L7 4 M-7 4 L7 -4"/></g>`).join('')}
+</svg>`;
+
+// «I'll be back»: такса уходит в светящийся портал — видны только задние лапы и хвост.
+export const dogPortalSVG = `<svg class="dog" viewBox="0 0 250 150" aria-hidden="true">
+  <defs>
+    <radialGradient id="portG" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#bff3ff"/><stop offset=".75" stop-color="#4d96ff"/><stop offset="1" stop-color="#2a2f7a"/></radialGradient>
+    <clipPath id="portClip"><rect x="0" y="0" width="140" height="150"/></clipPath>
+  </defs>
+  <ellipse cx="172" cy="76" rx="46" ry="68" fill="#4d96ff" opacity=".3"/>
+  <ellipse cx="172" cy="76" rx="34" ry="58" fill="url(#portG)"/>
+  ${[30, 42, 52].map((r, i) => `<path d="M${172 - r * 0.55} ${76 - r} A${r * 0.55} ${r} 0 0 1 ${172 + r * 0.5} ${76 + r * 0.3}" fill="none" stroke="#fff" stroke-width="2" opacity="${0.5 + i * 0.15}"/>`).join('')}
+  <g clip-path="url(#portClip)"><g transform="translate(-2 20)">${dogBody(true)}</g></g>
+  <ellipse cx="172" cy="76" rx="34" ry="58" fill="none" stroke="${INK}" stroke-width="4"/>
+  <path d="M172 18 A34 58 0 0 1 172 134" fill="none" stroke="#bff3ff" stroke-width="3" opacity=".9"/>
+  ${[[226, 40], [232, 104], [214, 128]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#7fdcff"/>`).join('')}
+</svg>`;

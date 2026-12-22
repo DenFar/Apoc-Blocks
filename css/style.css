@@ -175,12 +175,12 @@ body.morphing .ctl [data-act=soft], body.morphing .ctl [data-act=hard] { opacity
 
 /* Меню: шестерёнка и вопрос по бокам от слова BLOCKS — спокойные, цвета панели */
 .menu-head { position: relative; }
-.round-btn { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 3px solid var(--ink); background: var(--cream); box-shadow: 0 3px 0 var(--ink); padding: 7px; cursor: pointer; }
+.round-btn { width: 52px; height: 52px; flex: none; border-radius: 50%; border: 3px solid var(--ink); background: var(--cream); box-shadow: none; padding: 7px; cursor: pointer; transition: transform .08s; }
 .menu-head .round-btn { position: absolute; bottom: 2px; }
 .menu-head .round-btn.left { left: 0; }
 .menu-head .round-btn.right { right: 0; }
 .round-btn svg { width: 100%; height: 100%; display: block; }
-.round-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.round-btn:active { transform: scale(.9); background: #f1e2bd; }
 
 /* Настройки */
 .set-box { background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; text-align: left; }
@@ -201,6 +201,20 @@ body.morphing .ctl [data-act=soft], body.morphing .ctl [data-act=hard] { opacity
 .btn.start { font-size: 30px; padding: 16px; }
 body.ready .ctl { visibility: hidden; }
 body.ready #pauseBtn { visibility: hidden; }
+
+/* Ачивки */
+.achs { display: flex; flex-direction: column; gap: 8px; }
+.ach { display: flex; align-items: center; gap: 10px; background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 8px 10px; text-align: left; }
+.ach .art { width: 92px; flex: none; }
+.ach .art .dog { width: 100%; margin: 0; }
+.ach.locked .art { filter: grayscale(1) brightness(1.15); opacity: .45; }
+.ach b { display: block; font-size: 16px; }
+.ach small { display: block; font-size: 12px; opacity: .75; }
+.ach .prog { height: 8px; border: 2px solid var(--ink); border-radius: 5px; background: #e8dcc0; margin-top: 4px; overflow: hidden; }
+.ach .prog i { display: block; height: 100%; background: #4d96ff; }
+#toast { position: fixed; z-index: 40; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(92%, 380px); display: flex; align-items: center; gap: 10px; background: var(--ink); color: var(--gold); border: 3px solid var(--gold); border-radius: 18px; padding: 8px 12px; box-shadow: 0 6px 0 rgba(0,0,0,.4); animation: shakeIn .4s ease-out; pointer-events: none; }
+#toast .art { width: 80px; flex: none; } #toast .art .dog { width: 100%; margin: 0; }
+#toast small { display: block; color: #fff; opacity: .8; font-size: 12px; }
 
 /* Азот */
 .icon-btn.nitro { position: relative; width: 52px; background: #cfefff; }
@@ -242,5 +256,5 @@ body.ready #pauseBtn { visibility: hidden; }
 @media (max-width: 360px) {
   .title { font-size: 24px; }
   .title span { font-size: 32px; }
-  .round-btn { width: 38px; height: 38px; padding: 6px; }
+  .round-btn { width: 40px; height: 40px; padding: 5px; }
 }
