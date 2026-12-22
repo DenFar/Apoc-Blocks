@@ -61,3 +61,8 @@ python3 -m http.server 8000
 ## Один файл
 
 `python3 tools/bundle.py . "Apocalyptic Blocks.html"` собирает игру в один HTML, который открывается без сервера.
+
+## Идеи на потом
+
+- Ачивки для акта III: «Far Far Away» (Slade) и «10 Light Years Away» (Scorpions) — за прохождение финала или за какой-нибудь твист. Акт II: «Over the Hills and Far Away» — ковчег уплывает за горизонт.
+- Оледенение (скольжение фигур) — катаклизм для акта II.
