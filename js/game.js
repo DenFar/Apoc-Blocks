@@ -49,6 +49,8 @@ export class Game {
     // Тревога 0..1: растёт со временем, падает за собранные линии.
     // Чем выше, тем чаще и злее катаклизмы и тем быстрее падают фигуры.
     this.pressure = 0;
+    this.paceLines = 0; // «темп»: растёт с линиями, сбрасывается после каждого катаклизма
+    this.relief = 0;    // передышка после катаклизма: падение медленнее, тает за ~10 с
     this.cat = new CataclysmManager(this);
     this.spawn();
     this.tut = tutorial ? new Tutorial(this) : null;
@@ -59,6 +61,15 @@ export class Game {
   freeRows() { return B.freeRows(this.grid); }
 
   get boosted() { return this.pressure >= this.d.boostAt; }
+
+  // После катаклизма темп сбрасывается — получается волна: разгон, катаклизм, передышка.
+  calm() {
+    if (this.isTutorial) return;
+    this.paceLines = Math.max(0, this.paceLines - 4);
+    this.pressure = Math.max(0, this.pressure - 0.25);
+    this.relief = 1;
+    this.addText(W / 2, HIDDEN + 3, 'Передышка', '#8ff0a4');
+  }
 
   useNitro() {
     if (this.state !== 'play' && this.state !== 'clearing') return false;
@@ -78,9 +89,9 @@ export class Game {
   fallInterval() {
     if (this.isTutorial) return this.softDrop ? 45 : 900;
     const [start, perLine, perMission, min] = this.d.fall;
-    const byProgress = Math.max(min, start - this.lines * perLine - this.mission * perMission);
+    const byProgress = Math.max(min, start - this.paceLines * perLine - this.mission * perMission);
     // Азот замедляет только падение: сдвиги вбок и метеориты не трогает.
-    const base = Math.max(140, byProgress * (1 - this.d.speedup * this.pressure)) * (this.nitro > 0 ? NITRO_SLOW : 1);
+    const base = Math.max(140, byProgress * (1 - this.d.speedup * this.pressure)) * (this.nitro > 0 ? NITRO_SLOW : 1) * (1 + 0.3 * this.relief);
     return this.softDrop ? Math.min(base, 45) : base;
   }
 
@@ -223,6 +234,7 @@ export class Game {
     const mult = this.multActive ? 2 : 1;
     const pts = this.addScore(LINE_POINTS[Math.min(n, 5)] * mult);
     this.lines += n;
+    this.paceLines += n;
     this.pressure = Math.max(0, this.pressure - n * (mult > 1 ? RELIEF_X2 : RELIEF));
     const cy = rows.reduce((a, b) => a + b, 0) / n + 0.5;
     this.addText(W / 2, cy, (mult > 1 ? '×2  ' : '') + '+' + pts, mult > 1 ? '#ffcf33' : '#ffffff');
@@ -367,6 +379,7 @@ export class Game {
     this.time += dt;
     if (!this.tut) this.pressure = Math.min(1, this.pressure + dt / this.d.fill);
     if (this.nitro > 0) { this.nitro = Math.max(0, this.nitro - dt); if (!this.nitro) this.sfx('nitroEnd'); }
+    if (this.relief > 0) this.relief = Math.max(0, this.relief - dt / 10);
     this.cat.update(dt);
     this.tut?.update(dt);
     if (this.state !== 'play') return;

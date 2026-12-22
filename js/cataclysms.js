@@ -276,7 +276,10 @@ export class CataclysmManager {
   constructor(g) {
     this.g = g;
     this.reset();
-    this.base = g.d.first + (g.mission === 0 ? 8 : 0); // первый катаклизм — зависит от сложности; в первой миссии позже
+    this.base = g.d.first + (g.mission === 0 ? 4 : 0); // первый катаклизм — зависит от сложности; в первой миссии чуть позже
+    // Новая угроза этой миссии встретится минимум дважды подряд, чтобы игрок успел её понять.
+    this.introId = g.isTutorial ? null : UNLOCK.find(k => UNLOCK_AT[k] === g.mission) || null;
+    this.introLeft = this.introId ? 2 : 0;
   }
 
   reset() {
@@ -293,7 +296,7 @@ export class CataclysmManager {
     this.marks = [];
   }
 
-  interval() { return (Math.max(13, 28 - this.g.mission * 1.5) + Math.random() * 6) * this.g.d.interval * (this.g.mission === 0 ? 1.5 : 1); }
+  interval() { return (Math.max(11, 22 - this.g.mission * 1.2) + Math.random() * 5) * this.g.d.interval * (this.g.mission === 0 ? 1.2 : 1); }
 
   // Пауза до следующего катаклизма сжимается к 8 с по мере роста тревоги.
   threshold() { const gap = this.g.d.gap; return gap + Math.max(0, this.base - gap) * (1 - this.g.pressure); }
@@ -320,10 +323,12 @@ export class CataclysmManager {
   pick(forced) {
     const free = this.g.freeRows();
     let id = forced;
+    if (!id && this.introLeft > 0 && DEFS[this.introId].safe(free)) id = this.introId;
     if (!id) {
-      const list = availableFor(this.g.mission).filter(k => k !== this.last && DEFS[k].safe(free));
-      if (!list.length) { this.wait = Math.max(0, this.threshold() - 3); return; } // стакан почти полон — не добиваем игрока
-      id = pick(list);
+      const safe = availableFor(this.g.mission).filter(k => DEFS[k].safe(free));
+      if (!safe.length) { this.wait = Math.max(0, this.threshold() - 3); return; } // стакан почти полон — не добиваем игрока
+      const fresh = safe.filter(k => k !== this.last); // не повторяем подряд, если есть из чего выбрать
+      id = pick(fresh.length ? fresh : safe);
     }
     this.curId = id;
     this.cur = DEFS[id];
@@ -342,13 +347,15 @@ export class CataclysmManager {
     this.phase = 'idle';
     this.g.multUntil = this.g.time + 4;
     this.g.onEvent('catEnd', this.curId);
+    this.g.calm();
+    if (this.curId === this.introId && this.introLeft > 0) this.introLeft--;
     this.last = this.curId;
     this.cur = null;
     this.curId = null;
     this.magma = 0;
     this.marks = [];
     this.wait = 0;
-    this.base = this.interval();
+    this.base = this.introLeft > 0 ? 10 + Math.random() * 3 : this.interval();
   }
 
   force(id) { if (this.phase === 'idle') this.pick(id); }
