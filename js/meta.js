@@ -30,7 +30,8 @@ export function loadMeta() {
     if (old) { write(slotKey(1), old); m.muted = !!old.muted; m.tutorialSeen = !!old.tutorialSeen; }
     write(META_KEY, m);
   }
-  const d = { current: 1, tutorialSeen: false, completedOn: {}, ach: [], wheelDay: '', wheelFree: 0, wheelAds: 0, adFreeDay: '', noAds: false, sfxOn: true, sfxVol: 0.8, musicOn: true, musicVol: 0.5, vibrate: true };
+  const d = { current: 1, tutorialSeen: false, completedOn: {}, ach: [], wheelDay: '', wheelFree: 0, wheelAds: 0, adFreeDay: '', noAds: false,
+    purchased: false, lastRewarded: 0, lastForced: 0, sinceForced: 0, playedCount: 0, amnestyUntil: 0, sfxOn: true, sfxVol: 0.8, musicOn: true, musicVol: 0.5, vibrate: true };
   if (m.muted !== undefined && m.sfxOn === undefined) { m.sfxOn = !m.muted; m.musicOn = !m.muted; } // старая настройка «звук выкл»
   delete m.muted;
   return { ...d, ...m };

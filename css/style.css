@@ -244,6 +244,8 @@ body.ready #stock { display: flex; }
 
 /* Колесо фортуны и магазин */
 .wheel-wrap { position: relative; width: min(78vw, 300px); align-self: center; }
+.wheel-clip { border-radius: 50%; overflow: hidden; }
+.panel { overflow-x: hidden; }
 #wheel svg { width: 100%; display: block; }
 .pointer { position: absolute; z-index: 2; top: -6px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 14px solid transparent; border-right: 14px solid transparent; border-top: 26px solid var(--ink); }
 .pointer::after { content: ""; position: absolute; left: -9px; top: -24px; border-left: 9px solid transparent; border-right: 9px solid transparent; border-top: 17px solid #ff5a32; }

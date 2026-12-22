@@ -6,7 +6,7 @@ import { bindInput } from './input.js';
 import * as M from './meta.js';
 import { CAT_INFO, availableFor, newThreatFor } from './cataclysms.js';
 import { ICONS, dogSVG, dogSuitSVG, dogFrozenSVG, dogPortalSVG, dogStairsSVG } from './icons.js';
-import { DIFF, NITRO_DAILY, NITRO_AD, NITRO_AD_PER_DAY, NITRO_PACK, LOSS_RES_SHARE, LOSS_GRACE_STREAK, WHEEL, WHEEL_FREE, WHEEL_ADS, CAPSULE_PACK } from './config.js';
+import { FORCED_AD, DIFF, NITRO_DAILY, NITRO_AD, NITRO_AD_PER_DAY, NITRO_PACK, LOSS_RES_SHARE, LOSS_GRACE_STREAK, WHEEL, WHEEL_FREE, WHEEL_ADS, CAPSULE_PACK } from './config.js';
 
 const $ = s => document.querySelector(s);
 const DEBUG = new URLSearchParams(location.search).has('debug');
@@ -303,7 +303,7 @@ function showWheel(back, won) {
   const canFree = st.free > 0, canAd = st.ads > 0;
   show(`
     <h2>Колесо фортуны</h2>
-    <div class="wheel-wrap"><div class="pointer"></div><div id="wheel" style="transform: rotate(${wheelRot}deg)">${wheelSVG()}</div></div>
+    <div class="wheel-wrap"><div class="pointer"></div><div class="wheel-clip"><div id="wheel" style="transform: rotate(${wheelRot}deg)">${wheelSVG()}</div></div></div>
     ${won ? `<div class="notice done"><b>Выпало: ${PRIZE[won.t].name(won.n)}!</b></div>` : ''}
     <div class="muted">Все 12 секторов одинаковые: шанс каждого приза — 1 из 12.</div>
     <button class="btn big" id="bSpin" ${canFree || canAd ? '' : 'disabled'}>${canFree ? 'Крутить бесплатно' : canAd ? `Крутить за рекламу · ${st.ads} из ${WHEEL_ADS}` : 'Завтра снова'}</button>
@@ -344,7 +344,7 @@ function spin(back) {
 
 function showShop(back) {
   const left = NITRO_AD_PER_DAY - save.nitroAds;
-  const buy = (title, fn) => showAd(() => { fn(); persist(); persistMeta(); showShop(back); }, 'Покупка', 'Здесь будет оплата через магазин приложений');
+  const buy = (title, fn) => showAd(() => { fn(); meta.purchased = true; persist(); persistMeta(); showShop(back); }, 'Покупка', 'Здесь будет оплата через магазин приложений');
   show(`
     <h2>Магазин</h2>
     <div class="nitro-row">
@@ -683,8 +683,7 @@ function showResult(r) {
         save.damaged = null; // поломка была на одну миссию
         save.lossStreak = 0;
         persist();
-        showMenu();
-        checkAch();
+        afterMission(() => { showMenu(); checkAch(); });
       };
       on('#bTake', () => take(reward));
       on('#bX2', () => showAd(() => take(reward * 2)));
@@ -706,14 +705,52 @@ function showResult(r) {
       const rewind = () => { hide(); game.useCapsule(); save.capsulesUsed = (save.capsulesUsed || 0) + 1; persist(); checkAch(); };
       on('#bCapItem', () => { save.capsules--; rewind(); });
       on('#bCapsule', () => showAd(rewind));
-      on('#bHalf', () => { save.res += half; save.damaged = null; applyLossPenalty(pen); showMenu(); });
+      on('#bHalf', () => { save.res += half; save.damaged = null; applyLossPenalty(pen); afterMission(showMenu); });
     });
   }
 }
 
 // Заглушка рекламы: здесь потом будет вызов рекламного SDK.
+// ---------- Принудительная реклама между миссиями ----------
+function shouldForceAd() {
+  const now = Date.now(), H = 3600e3, F = FORCED_AD;
+  if (meta.noAds || meta.purchased) return false;                    // любая покупка — навсегда без неё
+  if (meta.playedCount < F.graceMissions) return false;               // новичкам не мешаем
+  if (meta.adFreeDay === todayStr()) return false;                   // колесо прокручено до конца
+  if (meta.amnestyUntil > now) return false;                         // сделка «два ролика»
+  if (now - meta.lastRewarded < F.rewardedFreeHours * H) return false; // смотрел ролики за награду
+  if (meta.sinceForced < F.everyMissions) return false;
+  if (now - meta.lastForced < F.minGapMin * 60e3) return false;
+  return true;
+}
+
+// Вызывается, когда игрок закрыл экран результата миссии.
+function afterMission(next) {
+  meta.playedCount++;
+  meta.sinceForced++;
+  persistMeta();
+  if (!shouldForceAd()) return next();
+  meta.sinceForced = 0;
+  meta.lastForced = Date.now();
+  persistMeta();
+  showAd(() => {
+    // Сразу после надоевшей рекламы — честная сделка.
+    show(`
+      <h2>Надоела реклама?</h2>
+      <p>Посмотри два ролика подряд сейчас — и ${FORCED_AD.amnestyHours} часа никакой рекламы между миссиями.</p>
+      <button class="btn ad" id="bDeal">Два ролика — и сутки тишины</button>
+      <button class="btn small" id="bNoDeal">Нет, спасибо</button>
+      <div class="muted">Или прокрути колесо фортуны до конца, или смотри ролики за награды — тогда её тоже не будет.</div>
+    `, () => {
+      on('#bNoDeal', next);
+      on('#bDeal', () => showAd(() => showAd(() => { meta.amnestyUntil = Date.now() + FORCED_AD.amnestyHours * 3600e3; persistMeta(); next(); }, 'Реклама', 'Ролик 2 из 2'), 'Реклама', 'Ролик 1 из 2'));
+    });
+  }, 'Реклама между миссиями', 'Здесь будет принудительный ролик');
+}
+
 function showAd(done, title = 'Реклама', text = 'Здесь будет ролик рекламной сети') {
   if (meta.noAds && title === 'Реклама') { done(); return; } // купившим «без рекламы» награды — без роликов
+  if (title === 'Реклама') { meta.lastRewarded = Date.now(); persistMeta(); }
   const el = $('#ad');
   el.classList.remove('hidden');
   let n = 3;
@@ -756,12 +793,13 @@ if (DEBUG) {
   const p = document.createElement('div');
   p.id = 'debug';
   p.innerHTML = Object.keys(CAT_INFO).map(k => `<button data-k="${k}">${CAT_INFO[k].name}</button>`).join('')
-    + '<button data-k="win">Победа</button><button data-k="res">+1000 рес.</button>';
+    + '<button data-k="win">Победа</button><button data-k="res">+1000 рес.</button><button data-k="ad">Принуд. реклама</button>';
   document.body.appendChild(p);
   p.addEventListener('click', e => {
     const k = e.target.dataset.k;
     if (!k) return;
     if (k === 'res') { save.res += 1000; persist(); if (!game) showMenu(); return; }
+    if (k === 'ad') { Object.assign(meta, { playedCount: 99, sinceForced: 99, lastForced: 0, lastRewarded: 0, amnestyUntil: 0, adFreeDay: '', purchased: false, noAds: false }); persistMeta(); afterMission(showMenu); return; }
     if (!game) return;
     if (k === 'win') { game.lines = game.target - 1; return; }
     game.cat.force(k);

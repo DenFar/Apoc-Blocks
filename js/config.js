@@ -46,6 +46,15 @@ export const WHEEL_FREE = 1;   // бесплатных прокруток в с�
 export const WHEEL_ADS = 5;    // ещё столько — по ролику за каждую
 export const CAPSULE_PACK = 3; // пак капсул времени за деньги
 
+// Принудительная реклама между миссиями — только для тех, кто не покупает и не смотрит ролики за награду.
+export const FORCED_AD = {
+  graceMissions: 4,        // первые миссии вообще без неё
+  everyMissions: 3,        // не чаще раза в столько миссий
+  minGapMin: 4,            // и не чаще раза в столько минут
+  rewardedFreeHours: 24,   // смотрел ролик за награду — столько часов без принудительной
+  amnestyHours: 24,        // «два ролика подряд» — столько часов без неё
+};
+
 export const DIFF = {
   easy:   { name: 'Легко',     penalty: 'none',   score: 1,   fall: [950, 7, 8, 320],   fill: 85, gap: 13, first: 15, interval: 1.35, speedup: 0.1,  boostAt: 0.85 },
   normal: { name: 'Нормально', penalty: 'damage', score: 1.5, fall: [800, 10, 13, 240], fill: 65, gap: 10, first: 12, interval: 1.15, speedup: 0.18, boostAt: 0.75 },
