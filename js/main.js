@@ -355,7 +355,7 @@ function showShop(back) {
       <div class="item"><span class="ni">${ICONS.nitro}</span><span><b>Азот ×${NITRO_AD}</b><small>за рекламу · ${left} из ${NITRO_AD_PER_DAY} сегодня</small></span><button class="btn small ad" id="bNAd" ${left > 0 ? '' : 'disabled'}>Смотреть</button></div>
       <div class="item"><span class="ni">${ICONS.nitro}</span><span><b>Азот ×${NITRO_PACK}</b><small>пак</small></span><button class="btn small" id="bNPack">Купить</button></div>
       <div class="item"><span class="ni">${ICONS.capsule}</span><span><b>Капсулы времени ×${CAPSULE_PACK}</b><small>отмена проигрыша без рекламы</small></span><button class="btn small" id="bCPack">Купить</button></div>
-      <div class="item"><span class="ni">${ICONS.pause}</span><span><b>Без рекламы</b><small>навсегда; награды за ролики — сразу, без просмотра</small></span>${meta.noAds ? '<span class="maxed">Куплено</span>' : '<button class="btn small" id="bNoAds">Купить</button>'}</div>
+      <div class="item"><span class="ni">${ICONS.pause}</span><span><b>Без принудительной рекламы</b><small>навсегда. Ролики за награды остаются — по твоему желанию</small></span>${meta.noAds ? '<span class="maxed">Куплено</span>' : '<button class="btn small" id="bNoAds">Купить</button>'}</div>
     </div>
     <div class="muted">Покупки пока заглушки: деньги не списываются.</div>
     <button class="btn" id="bBack">Назад</button>
@@ -759,7 +759,6 @@ function afterMission(next) {
 
 // credit: добровольный ролик за награду гасит один будущий принудительный показ (у роликов сделки — нет, за них сутки тишины).
 function showAd(done, title = 'Реклама', text = 'Здесь будет ролик рекламной сети', credit = true) {
-  if (meta.noAds && title === 'Реклама') { done(); return; } // купившим «без рекламы» награды — без роликов
   if (title === 'Реклама') { meta.lastRewarded = Date.now(); if (credit) meta.adCredits++; persistMeta(); }
   const el = $('#ad');
   el.classList.remove('hidden');
