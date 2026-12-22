@@ -64,5 +64,5 @@ python3 -m http.server 8000
 
 ## Идеи на потом
 
-- Ачивки для акта III: «Far Far Away» (Slade) и «10 Light Years Away» (Scorpions) — за прохождение финала или за какой-нибудь твист. Акт II: «Over the Hills and Far Away» — ковчег уплывает за горизонт.
+- Ачивки для акта III: «Far Far Away» (Slade) и «10 Light Years Away» (Scorpions) — за прохождение финала или за какой-нибудь твист. Акт II: «Across the Seven Seas» (Iron Maiden, «Wasted Years») — ковчег проходит акт; «Over the Hills and Far Away» — запасной вариант.
 - Оледенение (скольжение фигур) — катаклизм для акта II.
