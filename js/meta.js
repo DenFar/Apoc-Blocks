@@ -15,7 +15,7 @@ export const COSTS = [150, 350, 700];
 export const MAX_LVL = 3;
 
 export function defaults() {
-  return { res: 0, mission: 0, modules: { shield: 0, stab: 0, drain: 0, net: 0, anchor: 0 }, best: 0, pure: true, tutorialRewarded: false, diff: 'normal', hardOnly: true, nitro: 0, nitroDay: '', nitroAds: 0, nitroUsed: 0, capsulesUsed: 0, ach: [] };
+  return { res: 0, mission: 0, modules: { shield: 0, stab: 0, drain: 0, net: 0, anchor: 0 }, best: 0, pure: true, tutorialRewarded: false, diff: 'normal', hardOnly: true, nitro: 0, nitroDay: '', nitroAds: 0, nitroUsed: 0, capsulesUsed: 0, ach: [], diffsUsed: [] };
 }
 
 function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
@@ -30,7 +30,7 @@ export function loadMeta() {
     if (old) { write(slotKey(1), old); m.muted = !!old.muted; m.tutorialSeen = !!old.tutorialSeen; }
     write(META_KEY, m);
   }
-  const d = { current: 1, tutorialSeen: false, sfxOn: true, sfxVol: 0.8, musicOn: true, musicVol: 0.5, vibrate: true };
+  const d = { current: 1, tutorialSeen: false, completedOn: {}, ach: [], sfxOn: true, sfxVol: 0.8, musicOn: true, musicVol: 0.5, vibrate: true };
   if (m.muted !== undefined && m.sfxOn === undefined) { m.sfxOn = !m.muted; m.musicOn = !m.muted; } // старая настройка «звук выкл»
   delete m.muted;
   return { ...d, ...m };
@@ -43,6 +43,7 @@ export function loadSlot(n) {
   if (!s) return null;
   const d = defaults();
   if (s.hardOnly === undefined) s.hardOnly = !s.mission; // старые сохранения: миссии до сложности не в счёт
+  if (!s.diffsUsed) s.diffsUsed = s.mission ? ['?'] : []; // старые миссии — сложность неизвестна
   return { ...d, ...s, modules: { ...d.modules, ...(s.modules || {}) } };
 }
 export function saveSlot(n, s) { s.updated = Date.now(); write(slotKey(n), s); }

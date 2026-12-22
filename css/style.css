@@ -212,6 +212,9 @@ body.ready #pauseBtn { visibility: hidden; }
 .ach small { display: block; font-size: 12px; opacity: .75; }
 .ach .prog { height: 8px; border: 2px solid var(--ink); border-radius: 5px; background: #e8dcc0; margin-top: 4px; overflow: hidden; }
 .ach .prog i { display: block; height: 100%; background: #4d96ff; }
+.ach .steps { display: flex; gap: 4px; margin-top: 4px; flex-wrap: wrap; }
+.ach .steps i { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 6px; border: 2px solid var(--ink); border-radius: 8px; background: #e8dcc0; }
+.ach .steps i.on { background: #6bcb77; }
 #toast { position: fixed; z-index: 40; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(92%, 380px); display: flex; align-items: center; gap: 10px; background: var(--ink); color: var(--gold); border: 3px solid var(--gold); border-radius: 18px; padding: 8px 12px; box-shadow: 0 6px 0 rgba(0,0,0,.4); animation: shakeIn .4s ease-out; pointer-events: none; }
 #toast .art { width: 80px; flex: none; } #toast .art .dog { width: 100%; margin: 0; }
 #toast small { display: block; color: #fff; opacity: .8; font-size: 12px; }

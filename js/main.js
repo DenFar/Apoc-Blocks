@@ -5,7 +5,7 @@ import { initAudio, resumeAudio, setAudioSettings, setMusicMode, setMusicIntensi
 import { bindInput } from './input.js';
 import * as M from './meta.js';
 import { CAT_INFO, availableFor, newThreatFor } from './cataclysms.js';
-import { ICONS, dogSVG, dogSuitSVG, dogFrozenSVG, dogPortalSVG } from './icons.js';
+import { ICONS, dogSVG, dogSuitSVG, dogFrozenSVG, dogPortalSVG, dogStairsSVG } from './icons.js';
 import { DIFF, NITRO_DAILY, NITRO_AD, NITRO_AD_PER_DAY, NITRO_PACK } from './config.js';
 
 const $ = s => document.querySelector(s);
@@ -266,17 +266,30 @@ const ACHS = [
     hint: s => s.pure ? 'Дострой бункер, ни разу не проиграв.' : 'В этой игре уже был проигрыш.', done: s => M.readiness(s) >= 1 && s.pure },
   { id: 'brass_balls', name: 'Brass balls', art: () => dogSuitSVG, desc: 'Весь бункер построен на «Сложно».',
     hint: s => s.hardOnly ? 'Проходи все миссии на «Сложно».' : 'В этой игре были миссии не на «Сложно».', done: s => M.readiness(s) >= 1 && s.hardOnly && s.mission > 0 },
+  { id: 'stairway', name: 'Stairway to Heaven', art: () => dogStairsSVG, global: true,
+    desc: 'Бункер пройден на всех трёх сложностях — в разных играх, каждая целиком на своей.',
+    steps: () => Object.keys(DIFF).map(k => [DIFF[k].name, !!meta.completedOn[k]]),
+    done: () => Object.keys(DIFF).every(k => meta.completedOn[k]) },
   { id: 'hell_freezes', name: 'Hell Freezes Over', art: () => dogFrozenSVG, desc: 'Использовано 100 капсул жидкого азота.',
     goal: 100, count: s => s.nitroUsed || 0, done: s => (s.nitroUsed || 0) >= 100 },
   { id: 'ill_be_back', name: "I'll be back", art: () => dogPortalSVG, desc: 'Использовано 100 капсул времени.',
     goal: 100, count: s => s.capsulesUsed || 0, done: s => (s.capsulesUsed || 0) >= 100 },
 ];
 
+// Ачивка с global: true общая на все слоты и хранится в настройках.
+const hasAch = a => (a.global ? meta.ach : save.ach).includes(a.id);
+
 function checkAch() {
-  const fresh = ACHS.filter(a => !save.ach.includes(a.id) && a.done(save));
+  // Бункер достроен, и все миссии этой игры — на одной сложности: засчитываем её для «Stairway to Heaven».
+  if (M.readiness(save) >= 1 && save.diffsUsed.length === 1 && DIFF[save.diffsUsed[0]] && !meta.completedOn[save.diffsUsed[0]]) {
+    meta.completedOn[save.diffsUsed[0]] = true;
+    persistMeta();
+  }
+  const fresh = ACHS.filter(a => !hasAch(a) && a.done(save));
   if (!fresh.length) return;
-  for (const a of fresh) save.ach.push(a.id);
+  for (const a of fresh) (a.global ? meta.ach : save.ach).push(a.id);
   persist();
+  persistMeta();
   fresh.forEach((a, i) => setTimeout(() => toast(a), i * 3800));
 }
 
@@ -291,11 +304,12 @@ function toast(a) {
 
 function showAchievements() {
   const rows = ACHS.map(a => {
-    const got = save.ach.includes(a.id);
+    const got = hasAch(a);
     const prog = a.goal ? Math.min(a.goal, a.count(save)) : null;
     return `<div class="ach ${got ? '' : 'locked'}">
       <span class="art">${a.art()}</span>
-      <span><b>${a.name}</b><small>${got ? a.desc : (a.goal ? a.desc.replace('Использовано', 'Использовать') : a.hint(save))}</small>
+      <span><b>${a.name}</b><small>${got ? a.desc : (a.goal ? a.desc.replace('Использовано', 'Использовать') : a.hint ? a.hint(save) : a.desc)}</small>
+      ${!got && a.steps ? `<span class="steps">${a.steps().map(([n, ok]) => `<i class="${ok ? 'on' : ''}">${ok ? '✓ ' : ''}${n}</i>`).join('')}</span>` : ''}
       ${!got && a.goal ? `<div class="prog"><i style="width:${prog / a.goal * 100}%"></i></div><small>${prog} из ${a.goal}</small>` : ''}</span>
     </div>`;
   }).join('');
@@ -312,7 +326,7 @@ function showHelpMenu() {
     <h2>Помощь</h2>
     <button class="btn" id="bHelp">Как играть</button>
     <button class="btn" id="bTut">Обучение</button>
-    <button class="btn" id="bAch">Ачивки · ${ACHS.filter(a => save.ach.includes(a.id)).length} из ${ACHS.length}</button>
+    <button class="btn" id="bAch">Ачивки · ${ACHS.filter(hasAch).length} из ${ACHS.length}</button>
     <button class="btn small" id="bBack">Назад</button>
   `, () => {
     on('#bAch', showAchievements);
@@ -520,7 +534,15 @@ function showResult(r) {
         <button class="btn ad" id="bX2">Реклама ×2<br><b>+${reward * 2}</b></button>
       </div>
     `, () => {
-      const take = amount => { save.res += amount; save.mission++; if (r.diff !== 'hard') save.hardOnly = false; persist(); showMenu(); checkAch(); };
+      const take = amount => {
+        save.res += amount;
+        save.mission++;
+        if (r.diff !== 'hard') save.hardOnly = false;
+        if (!save.diffsUsed.includes(r.diff)) save.diffsUsed.push(r.diff);
+        persist();
+        showMenu();
+        checkAch();
+      };
       on('#bTake', () => take(reward));
       on('#bX2', () => showAd(() => take(reward * 2)));
     });

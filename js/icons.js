@@ -69,6 +69,15 @@ export function dogBody(capBack = false) {
     ${cap}`;
 }
 
+// «Stairway to Heaven»: такса поднимается по лестнице из блоков к свету в облаках.
+export const dogStairsSVG = `<svg class="dog" viewBox="0 0 250 150" aria-hidden="true">
+  <defs><radialGradient id="heavG" cx=".78" cy=".12" r=".6"><stop offset="0" stop-color="#fffbe0"/><stop offset=".5" stop-color="#ffe9a8" stop-opacity=".7"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient></defs>
+  <rect x="0" y="0" width="250" height="150" fill="url(#heavG)"/>
+  ${[[196, 18, 30], [226, 26, 22], [168, 26, 18]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 0.45}" fill="#fff" stroke="${INK}" stroke-width="3"/>`).join('')}
+  ${[0, 1, 2, 3, 4].map(i => `<rect x="${18 + i * 42}" y="${126 - i * 20}" width="44" height="${24 + i * 20}" rx="6" fill="${['#6bcb77', '#4d96ff', '#ffd93d', '#ff9f43', '#ff6b6b'][i]}" stroke="${INK}" stroke-width="3.5"/>`).join('')}
+  <g transform="translate(30 52) scale(.5)">${dogBody(true)}</g>
+</svg>`;
+
 // «Hell Freezes Over»: такса вмёрзла в глыбу льда, по льду бегут трещины.
 export const dogFrozenSVG = `<svg class="dog" viewBox="0 0 250 150" aria-hidden="true">
   <defs><linearGradient id="iceG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e6f8ff"/><stop offset="1" stop-color="#8fd3f4"/></linearGradient></defs>
