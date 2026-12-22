@@ -1,7 +1,7 @@
 // Экраны, мета-цикл и игровой цикл.
 import { Game } from './game.js';
 import { Renderer } from './render.js';
-import { initAudio, resumeAudio, setMuted, sfx } from './audio.js';
+import { initAudio, resumeAudio, setAudioSettings, setMusicMode, setMusicIntensity, sfx } from './audio.js';
 import { bindInput } from './input.js';
 import * as M from './meta.js';
 import { CAT_INFO, availableFor, newThreatFor } from './cataclysms.js';
@@ -13,7 +13,25 @@ const DEBUG = new URLSearchParams(location.search).has('debug');
 
 let meta = M.loadMeta();
 let save = M.loadSlot(meta.current) || M.defaults();
-setMuted(meta.muted);
+const audioCfg = () => ({ sfxOn: meta.sfxOn, sfxVol: meta.sfxVol, musicOn: meta.musicOn, musicVol: meta.musicVol });
+setAudioSettings(audioCfg());
+// Звук можно включить только после первого касания — так требуют браузеры.
+const unlockAudio = () => { initAudio(); resumeAudio(); setAudioSettings(audioCfg()); };
+window.addEventListener('pointerdown', unlockAudio, { once: true, capture: true });
+window.addEventListener('keydown', unlockAudio, { once: true, capture: true });
+
+// Вибрация. В браузере на iPhone её нет — заработает в нативной обёртке (Capacitor Haptics).
+const canVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+const HAPTIC = {
+  lock: 8, drop: 18, thud: 15, clear1: 30, clear2: 40, clear3: 50, clear4: [40, 30, 60],
+  alarm: [60, 50, 60], quake: [220, 80, 220], impact: 45, thump: 45, zap: 20, burn: 80,
+  intercept: [20, 30, 20], warp: 30, over: [100, 60, 250], win: [40, 40, 40, 40, 80],
+};
+function haptic(name) {
+  if (!meta.vibrate || !canVibrate || !HAPTIC[name]) return;
+  try { navigator.vibrate(HAPTIC[name]); } catch (e) { /* нет так нет */ }
+}
+const gameSfx = name => { sfx(name); haptic(name); };
 let game = null;
 
 // Иконки на кнопках управления
@@ -36,7 +54,6 @@ function useNitro() {
   if (!game || game.isTutorial || save.nitro <= 0) return;
   if (!game.useNitro()) return;
   save.nitro--;
-  save.pure = false;
   persist();
 }
 $('#nitroBtn').addEventListener('pointerdown', e => { e.preventDefault(); useNitro(); });
@@ -75,6 +92,7 @@ function frame(now) {
     hud();
     alarm(game.pressure, game.boosted, game.d.boostAt);
     nitroHud();
+    setMusicIntensity(game.pressure);
     tip();
     document.body.classList.toggle('morphing', game.morphing);
   } else {
@@ -139,19 +157,25 @@ const on = (sel, fn) => { const el = overlay.querySelector(sel); if (el) el.addE
 function persist() { M.saveSlot(meta.current, save); }
 function persistMeta() { M.saveMeta(meta); }
 
-function showMenu() {
-  if (!meta.tutorialSeen) return showWelcome();
+function resetHud() {
   game = null;
-  document.body.classList.remove('tutorial');
+  document.body.classList.remove('tutorial', 'morphing', 'ready');
   tip();
   lastHud = '';
   $('#banner').classList.add('hidden');
   $('#score').textContent = '0';
   $('#lines').textContent = '—';
   $('#mult').classList.add('hidden');
-  alarm(0, false);
-  document.body.classList.remove('morphing');
+  $('#ready').classList.add('hidden');
   $('#nitroBtn').classList.add('hidden');
+  alarm(0, false);
+  setMusicMode('menu');
+  setMusicIntensity(0);
+}
+
+function showMenu() {
+  if (!meta.tutorialSeen) return showWelcome();
+  resetHud();
   const gift = dailyNitro();
   const ready = M.readiness(save), pct = Math.round(ready * 100);
   const nt = newThreatFor(save.mission);
@@ -162,8 +186,12 @@ function showMenu() {
   const done = ready >= 1;
   show(`
     <h1 class="title">APOCALYPTIC<br><span>BLOCKS</span></h1>
-    <div class="act">Акт I · Бункер</div>
-    ${dogSVG(done && save.pure)}
+    <div class="act">Акт I · Бункер · Игра ${meta.current}</div>
+    <div class="hero">
+      <button class="round-btn" id="bSettings" aria-label="Настройки">${ICONS.gear}</button>
+      ${dogSVG(done && save.pure)}
+      <button class="round-btn" id="bHelpMenu" aria-label="Помощь">${ICONS.help}</button>
+    </div>
     ${done ? `<div class="notice done"><b>Бункер достроен!</b><br>Сейсмологи сообщают о мега-цунами… Акт II «Ковчег» — скоро.</div>` : ''}
     ${done && save.pure ? `<div class="badge"><b>Over the top!</b> Пройдено без единой помощи.</div>` : ''}
     ${done && save.hardOnly && save.mission > 0 ? `<div class="badge brass-badge">${dogSuitSVG}<span><b>Brass balls</b><br>Весь бункер построен на «Сложно». Уважение.</span></div>` : ''}
@@ -182,24 +210,89 @@ function showMenu() {
       <button class="btn small ad" id="bNitroAd" ${save.nitroAds >= NITRO_AD_PER_DAY ? 'disabled' : ''}>Реклама: +${NITRO_AD}<small>${NITRO_AD_PER_DAY - save.nitroAds} из ${NITRO_AD_PER_DAY} сегодня</small></button>
       <button class="btn small" id="bNitroPack">Пак ×${NITRO_PACK}<small>покупка</small></button>
     </div>
-    <button class="btn small" id="bSlots">Игра ${meta.current} из ${M.SLOTS} · сменить или начать заново</button>
-    <div class="row">
-      <button class="btn small" id="bSound">${meta.muted ? 'Звук: выкл' : 'Звук: вкл'}</button>
-      <button class="btn small" id="bHelp">Как играть</button>
-      <button class="btn small" id="bTut">Обучение</button>
-    </div>
     ${save.best ? `<div class="muted">Рекорд: ${save.best}</div>` : ''}
   `, () => {
-    on('#bPlay', startMission);
+    on('#bPlay', showReady);
     on('#bNitroAd', () => showAd(() => { save.nitroAds++; save.nitro += NITRO_AD; persist(); showMenu(); }));
     on('#bNitroPack', () => showAd(() => { save.nitro += NITRO_PACK; persist(); showMenu(); }, 'Покупка', 'Здесь будет оплата через магазин приложений'));
     overlay.querySelectorAll('[data-diff]').forEach(b => b.addEventListener('click', () => { save.diff = b.dataset.diff; persist(); showMenu(); }));
     on('#bBunker', showBunker);
+    on('#bSettings', showSettings);
+    on('#bHelpMenu', showHelpMenu);
+  });
+}
+
+function showSettings() {
+  const sw = (id, onv, label) => `<label class="set-row"><span>${label}</span><input type="checkbox" class="switch" id="${id}" ${onv ? 'checked' : ''}></label>`;
+  const vol = (id, v, dis) => `<input type="range" class="vol" id="${id}" min="0" max="100" value="${Math.round(v * 100)}" ${dis ? 'disabled' : ''}>`;
+  show(`
+    <h2>Настройки</h2>
+    <button class="btn small" id="bSlots">Игра ${meta.current} из ${M.SLOTS} · сменить или начать заново</button>
+    <div class="set-box">
+      ${sw('sSfx', meta.sfxOn, 'Звуки')}
+      ${vol('vSfx', meta.sfxVol, !meta.sfxOn)}
+      ${sw('sMusic', meta.musicOn, 'Музыка')}
+      ${vol('vMusic', meta.musicVol, !meta.musicOn)}
+      ${sw('sVib', meta.vibrate && canVibrate, 'Вибрация')}
+      ${canVibrate ? '' : '<div class="muted">На этом устройстве браузер вибрацию не поддерживает (так на iPhone). В приложении из магазина она будет.</div>'}
+    </div>
+    <button class="btn" id="bBack">Назад</button>
+  `, () => {
+    on('#bBack', showMenu);
+    on('#bSlots', showSlots);
+    const bind = (id, key, after) => {
+      const el = overlay.querySelector('#' + id);
+      el.addEventListener(el.type === 'range' ? 'input' : 'change', () => {
+        meta[key] = el.type === 'range' ? el.value / 100 : el.checked;
+        persistMeta();
+        setAudioSettings(audioCfg());
+        after?.(el);
+      });
+    };
+    bind('sSfx', 'sfxOn', el => { overlay.querySelector('#vSfx').disabled = !el.checked; });
+    bind('vSfx', 'sfxVol');
+    overlay.querySelector('#vSfx').addEventListener('change', () => sfx('rotate'));
+    bind('sMusic', 'musicOn', el => { overlay.querySelector('#vMusic').disabled = !el.checked; });
+    bind('vMusic', 'musicVol');
+    const vib = overlay.querySelector('#sVib');
+    if (!canVibrate) vib.disabled = true;
+    bind('sVib', 'vibrate', el => { if (el.checked) haptic('alarm'); });
+  });
+}
+
+function showHelpMenu() {
+  show(`
+    <h2>Помощь</h2>
+    <button class="btn" id="bHelp">Как играть</button>
+    <button class="btn" id="bTut">Обучение</button>
+    <button class="btn small" id="bBack">Назад</button>
+  `, () => {
     on('#bHelp', showHelp);
     on('#bTut', startTutorial);
-    on('#bSound', () => { meta.muted = !meta.muted; setMuted(meta.muted); persistMeta(); showMenu(); });
-    on('#bSlots', showSlots);
+    on('#bBack', showMenu);
   });
+}
+
+// Экран перед миссией: пустой стакан и большая кнопка «Старт».
+function showReady() {
+  hide();
+  resetHud();
+  document.body.classList.add('ready');
+  const target = Math.min(24, 10 + 2 * save.mission);
+  $('#lines').textContent = `0/${target}`;
+  const nt = newThreatFor(save.mission);
+  const threats = availableFor(save.mission).map(k => CAT_INFO[k].name.toLowerCase()).join(', ');
+  const el = $('#ready');
+  el.innerHTML = `
+    <div class="ready-card">
+      <b>Миссия ${save.mission + 1}</b> · ${DIFF[save.diff].name} · цель: ${target} линий
+      <small>${nt ? `Новая угроза: ${CAT_INFO[nt].name.toLowerCase()}. ` : ''}Угрозы: ${threats}.${save.nitro ? ` Азот: ${save.nitro} шт.` : ''}</small>
+    </div>
+    <button class="btn big start" id="bStart">Старт</button>
+    <button class="btn small" id="bReadyBack">Назад в меню</button>`;
+  el.classList.remove('hidden');
+  el.querySelector('#bStart').addEventListener('click', () => { sfx('click'); startMission(); });
+  el.querySelector('#bReadyBack').addEventListener('click', () => { sfx('click'); showMenu(); });
 }
 
 function slotSummary(s) {
@@ -332,8 +425,10 @@ function startTutorial() {
   initAudio();
   resumeAudio();
   hide();
+  resetHud();
   document.body.classList.add('tutorial');
-  game = new Game({ mission: 0, modules: {}, sfx, tutorial: true, onEnd: r => setTimeout(() => showResult(r), 900) });
+  setMusicMode('game');
+  game = new Game({ mission: 0, modules: {}, sfx: gameSfx, tutorial: true, onEnd: r => setTimeout(() => showResult(r), 900) });
   if (DEBUG) window.__game = game;
 }
 
@@ -341,8 +436,9 @@ function startMission() {
   initAudio();
   resumeAudio();
   hide();
-  document.body.classList.remove('tutorial');
-  game = new Game({ mission: save.mission, modules: { ...save.modules }, diff: save.diff, sfx, onEnd: r => setTimeout(() => showResult(r), 700) });
+  resetHud();
+  setMusicMode('game');
+  game = new Game({ mission: save.mission, modules: { ...save.modules }, diff: save.diff, sfx: gameSfx, onEnd: r => setTimeout(() => showResult(r), 700) });
   if (DEBUG) window.__game = game;
 }
 
@@ -376,7 +472,7 @@ function showResult(r) {
     `, () => {
       const take = amount => { save.res += amount; save.mission++; if (r.diff !== 'hard') save.hardOnly = false; persist(); showMenu(); };
       on('#bTake', () => take(reward));
-      on('#bX2', () => showAd(() => { save.pure = false; take(reward * 2); }));
+      on('#bX2', () => showAd(() => take(reward * 2)));
     });
   } else {
     const half = Math.floor(reward / 2);
@@ -387,7 +483,7 @@ function showResult(r) {
       ${game.capsuleUsed ? '' : `<button class="btn ad" id="bCapsule">Капсула времени<br><small>реклама · пустой стакан, очки сохраняются</small></button>`}
       <button class="btn" id="bHalf">Забрать половину: +${half}</button>
     `, () => {
-      on('#bCapsule', () => showAd(() => { save.pure = false; persist(); hide(); game.useCapsule(); }));
+      on('#bCapsule', () => showAd(() => { hide(); game.useCapsule(); }));
       on('#bHalf', () => { save.res += half; persist(); showMenu(); });
     });
   }

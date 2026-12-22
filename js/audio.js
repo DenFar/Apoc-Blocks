@@ -1,28 +1,47 @@
-// Звуки синтезируются через WebAudio — без файлов и без зависимостей.
-let ctx = null, master = null, noiseBuf = null, muted = false;
+// Звуки и музыка синтезируются через WebAudio — без файлов и без зависимостей.
+let ctx = null, master = null, sfxBus = null, musicBus = null, noiseBuf = null;
+const cfg = { sfxOn: true, sfxVol: 0.8, musicOn: true, musicVol: 0.5 };
 
 export function initAudio() {
   if (ctx) return;
   try {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     master = ctx.createGain();
-    master.gain.value = muted ? 0 : 0.55;
+    master.gain.value = 0.7;
     master.connect(ctx.destination);
+    sfxBus = ctx.createGain();
+    musicBus = ctx.createGain();
+    sfxBus.connect(master);
+    musicBus.connect(master);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    applyCfg();
   } catch (e) { ctx = null; }
 }
 
 export function resumeAudio() { if (ctx && ctx.state === 'suspended') ctx.resume(); }
 
-export function setMuted(m) {
-  muted = m;
-  if (master) master.gain.value = m ? 0 : 0.55;
+// Свёрнутая вкладка или приложение — тишина.
+document.addEventListener('visibilitychange', () => {
+  if (!ctx) return;
+  if (document.hidden) ctx.suspend(); else ctx.resume();
+});
+
+export function setAudioSettings(s) {
+  Object.assign(cfg, s);
+  applyCfg();
 }
 
-function tone(freq, dur, type = 'square', vol = 0.15, to = null, delay = 0) {
-  const t0 = ctx.currentTime + delay;
+function applyCfg() {
+  if (!ctx) return;
+  sfxBus.gain.value = cfg.sfxOn ? cfg.sfxVol : 0;
+  musicBus.gain.value = cfg.musicOn ? cfg.musicVol * 0.9 : 0;
+  if (cfg.musicOn) startMusic(); else stopMusic();
+}
+
+function tone(freq, dur, type = 'square', vol = 0.15, to = null, delay = 0, bus = sfxBus, at = null) {
+  const t0 = (at ?? ctx.currentTime) + delay;
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type;
   o.frequency.setValueAtTime(freq, t0);
@@ -30,13 +49,13 @@ function tone(freq, dur, type = 'square', vol = 0.15, to = null, delay = 0) {
   g.gain.setValueAtTime(0.0001, t0);
   g.gain.exponentialRampToValueAtTime(vol, t0 + Math.min(0.01, dur / 4));
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g).connect(master);
+  o.connect(g).connect(bus);
   o.start(t0);
   o.stop(t0 + dur + 0.02);
 }
 
-function noise(dur, vol, ftype = 'lowpass', freq = 1000, delay = 0, freqTo = null, attack = 0.005) {
-  const t0 = ctx.currentTime + delay;
+function noise(dur, vol, ftype = 'lowpass', freq = 1000, delay = 0, freqTo = null, attack = 0.005, bus = sfxBus, at = null) {
+  const t0 = (at ?? ctx.currentTime) + delay;
   const src = ctx.createBufferSource();
   src.buffer = noiseBuf;
   src.loop = true;
@@ -48,13 +67,55 @@ function noise(dur, vol, ftype = 'lowpass', freq = 1000, delay = 0, freqTo = nul
   g.gain.setValueAtTime(0.0001, t0);
   g.gain.exponentialRampToValueAtTime(vol, t0 + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  src.connect(fl).connect(g).connect(master);
+  src.connect(fl).connect(g).connect(bus);
   src.start(t0, Math.random());
   src.stop(t0 + dur + 0.05);
 }
 
+// ---------- Музыка: зацикленный чиптюн ля-минор, Am–F–G–Em ----------
+// В меню спокойно (бас и арпеджио), в игре с барабанами; темп растёт вместе с тревогой.
+const CHORDS = [[57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 55, 59]];
+const mf = n => 440 * 2 ** ((n - 69) / 12);
+const mus = { timer: null, step: 0, next: 0, mode: 'menu', intensity: 0 };
+
+export function setMusicMode(mode) { mus.mode = mode; }
+export function setMusicIntensity(x) { mus.intensity = Math.max(0, Math.min(1, x)); }
+
+function startMusic() {
+  if (!ctx || mus.timer) return;
+  mus.next = ctx.currentTime + 0.1;
+  mus.timer = setInterval(schedule, 25);
+}
+function stopMusic() { clearInterval(mus.timer); mus.timer = null; }
+
+function schedule() {
+  if (ctx.state !== 'running') return;
+  const game = mus.mode === 'game';
+  const spb = 60 / ((game ? 104 : 84) + (game ? 36 * mus.intensity : 0)) / 4; // длительность шестнадцатой
+  if (mus.next < ctx.currentTime) mus.next = ctx.currentTime + 0.05;
+  while (mus.next < ctx.currentTime + 0.15) {
+    playStep(mus.step, mus.next, spb, game);
+    mus.next += spb;
+    mus.step = (mus.step + 1) % 64;
+  }
+}
+
+function playStep(step, t, spb, game) {
+  const ch = CHORDS[Math.floor(step / 16)], s = step % 16, B = musicBus;
+  if (game) {
+    if (s % 2 === 0) tone(mf(ch[0] - 24 + (s % 8 === 6 ? 12 : 0)), spb * 1.6, 'square', 0.06, null, 0, B, t);
+    tone(mf(ch[s % 3] + 12), spb * 0.9, 'triangle', 0.035, null, 0, B, t);
+    if (s % 8 === 0) tone(130, 0.14, 'sine', 0.32, 45, 0, B, t);
+    if (s % 8 === 4) noise(0.11, 0.1, 'bandpass', 1900, 0, null, 0.003, B, t);
+    if (s % 2 === 1) noise(0.03, 0.04, 'highpass', 7000, 0, null, 0.002, B, t);
+  } else {
+    if (s % 8 === 0) tone(mf(ch[0] - 24), spb * 7.5, 'triangle', 0.2, null, 0, B, t);
+    if (s % 2 === 0) tone(mf(ch[(s / 2) % 3] + 12), spb * 1.8, 'sine', 0.045, null, 0, B, t);
+  }
+}
+
 export function sfx(name) {
-  if (!ctx || muted) return;
+  if (!ctx || !cfg.sfxOn) return;
   const r = Math.random;
   switch (name) {
     case 'move': tone(240, 0.035, 'square', 0.035); break;

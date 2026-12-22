@@ -25,12 +25,15 @@ function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch
 export function loadMeta() {
   let m = read(META_KEY);
   if (!m) {
-    m = { current: 1, muted: false, tutorialSeen: false };
+    m = { current: 1, tutorialSeen: false };
     const old = read(OLD_KEY);
     if (old) { write(slotKey(1), old); m.muted = !!old.muted; m.tutorialSeen = !!old.tutorialSeen; }
     write(META_KEY, m);
   }
-  return { current: 1, muted: false, tutorialSeen: false, ...m };
+  const d = { current: 1, tutorialSeen: false, sfxOn: true, sfxVol: 0.8, musicOn: true, musicVol: 0.5, vibrate: true };
+  if (m.muted !== undefined && m.sfxOn === undefined) { m.sfxOn = !m.muted; m.musicOn = !m.muted; } // старая настройка «звук выкл»
+  delete m.muted;
+  return { ...d, ...m };
 }
 export function saveMeta(m) { write(META_KEY, m); }
 
