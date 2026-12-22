@@ -307,8 +307,8 @@ function showWheel(back, won) {
     ${won ? `<div class="notice done"><b>Выпало: ${PRIZE[won.t].name(won.n)}!</b></div>` : ''}
     <div class="muted">Все 12 секторов одинаковые: шанс каждого приза — 1 из 12.</div>
     <button class="btn big" id="bSpin" ${canFree || canAd ? '' : 'disabled'}>${canFree ? 'Крутить бесплатно' : canAd ? `Крутить за рекламу · ${st.ads} из ${WHEEL_ADS}` : 'Завтра снова'}</button>
-    ${st.adFree ? '<div class="notice done">Колесо прокручено до конца — сегодня без принудительной рекламы.</div>'
-      : `<div class="muted">Прокрути все ${WHEEL_FREE + WHEEL_ADS} раз — и до конца дня без принудительной рекламы.</div>`}
+    ${st.adFree ? '<div class="notice done">Колесо прокручено до конца — сегодня без обязательной рекламы.</div>'
+      : `<div class="muted">Прокрути все ${WHEEL_FREE + WHEEL_ADS} раз — и до конца дня без обязательной рекламы.</div>`}
     <button class="btn small" id="bBack">Назад</button>
   `, () => {
     on('#bBack', back);
@@ -355,7 +355,7 @@ function showShop(back) {
       <div class="item"><span class="ni">${ICONS.nitro}</span><span><b>Азот ×${NITRO_AD}</b><small>за рекламу · ${left} из ${NITRO_AD_PER_DAY} сегодня</small></span><button class="btn small ad" id="bNAd" ${left > 0 ? '' : 'disabled'}>Смотреть</button></div>
       <div class="item"><span class="ni">${ICONS.nitro}</span><span><b>Азот ×${NITRO_PACK}</b><small>пак</small></span><button class="btn small" id="bNPack">Купить</button></div>
       <div class="item"><span class="ni">${ICONS.capsule}</span><span><b>Капсулы времени ×${CAPSULE_PACK}</b><small>отмена проигрыша без рекламы</small></span><button class="btn small" id="bCPack">Купить</button></div>
-      <div class="item"><span class="ni">${ICONS.pause}</span><span><b>Без принудительной рекламы</b><small>навсегда. Ролики за награды остаются — по твоему желанию</small></span>${meta.noAds ? '<span class="maxed">Куплено</span>' : '<button class="btn small" id="bNoAds">Купить</button>'}</div>
+      <div class="item"><span class="ni">${ICONS.pause}</span><span><b>Без обязательной рекламы</b><small>навсегда. Ролики за награды остаются — по твоему желанию</small></span>${meta.noAds ? '<span class="maxed">Куплено</span>' : '<button class="btn small" id="bNoAds">Купить</button>'}</div>
     </div>
     <div class="muted">Покупки пока заглушки: деньги не списываются.</div>
     <button class="btn" id="bBack">Назад</button>
@@ -754,7 +754,7 @@ function afterMission(next) {
       on('#bNoDeal', next);
       on('#bDeal', () => showAd(() => showAd(() => { meta.amnestyUntil = Date.now() + FORCED_AD.amnestyHours * 3600e3; persistMeta(); next(); }, 'Реклама', 'Ролик 2 из 2', false), 'Реклама', 'Ролик 1 из 2', false));
     });
-  }, 'Реклама между миссиями', 'Здесь будет принудительный ролик');
+  }, 'Реклама между миссиями', 'Здесь будет обязательный ролик');
 }
 
 // credit: добровольный ролик за награду гасит один будущий принудительный показ (у роликов сделки — нет, за них сутки тишины).
