@@ -344,7 +344,7 @@ function spin(back) {
 
 function showShop(back) {
   const left = NITRO_AD_PER_DAY - save.nitroAds;
-  const buy = (title, fn) => showAd(() => { fn(); meta.purchased = true; persist(); persistMeta(); showShop(back); }, 'Покупка', 'Здесь будет оплата через магазин приложений');
+  const buy = (title, fn) => showAd(() => { fn(); meta.purchaseDay = todayStr(); persist(); persistMeta(); showShop(back); }, 'Покупка', 'Здесь будет оплата через магазин приложений');
   show(`
     <h2>Магазин</h2>
     <div class="nitro-row">
@@ -712,16 +712,20 @@ function showResult(r) {
 
 // Заглушка рекламы: здесь потом будет вызов рекламного SDK.
 // ---------- Принудительная реклама между миссиями ----------
-function shouldForceAd() {
-  const now = Date.now(), H = 3600e3, F = FORCED_AD;
-  if (meta.noAds || meta.purchased) return false;                    // любая покупка — навсегда без неё
-  if (meta.playedCount < F.graceMissions) return false;               // новичкам не мешаем
-  if (meta.adFreeDay === todayStr()) return false;                   // колесо прокручено до конца
-  if (meta.amnestyUntil > now) return false;                         // сделка «два ролика»
-  if (now - meta.lastRewarded < F.rewardedFreeHours * H) return false; // смотрел ролики за награду
-  if (meta.sinceForced < F.everyMissions) return false;
-  if (now - meta.lastForced < F.minGapMin * 60e3) return false;
-  return true;
+// Подошёл ли по расписанию очередной показ.
+function forcedAdDue() {
+  const F = FORCED_AD;
+  return meta.playedCount > F.graceMissions          // первые миссии после установки — без неё (счётчик общий на все слоты)
+    && meta.sinceForced >= F.everyMissions
+    && Date.now() - meta.lastForced >= F.minGapMin * 60e3;
+}
+
+// Есть ли сейчас право не смотреть.
+function forcedAdExempt() {
+  return meta.noAds                         // купил «без рекламы» — навсегда
+    || meta.purchaseDay === todayStr()       // любая другая покупка — до конца суток
+    || meta.adFreeDay === todayStr()         // колесо прокручено до конца
+    || meta.amnestyUntil > Date.now();       // сделка «два ролика»
 }
 
 // Вызывается, когда игрок закрыл экран результата миссии.
@@ -729,9 +733,14 @@ function afterMission(next) {
   meta.playedCount++;
   meta.sinceForced++;
   persistMeta();
-  if (!shouldForceAd()) return next();
+  if (!forcedAdDue() || forcedAdExempt()) return next();
   meta.sinceForced = 0;
   meta.lastForced = Date.now();
+  if (meta.adCredits > 0) { // каждый добровольный ролик гасит один принудительный показ
+    meta.adCredits--;
+    persistMeta();
+    return next();
+  }
   persistMeta();
   showAd(() => {
     // Сразу после надоевшей рекламы — честная сделка.
@@ -740,17 +749,18 @@ function afterMission(next) {
       <p>Посмотри два ролика подряд сейчас — и ${FORCED_AD.amnestyHours} часа никакой рекламы между миссиями.</p>
       <button class="btn ad" id="bDeal">Два ролика — и сутки тишины</button>
       <button class="btn small" id="bNoDeal">Нет, спасибо</button>
-      <div class="muted">Или прокрути колесо фортуны до конца, или смотри ролики за награды — тогда её тоже не будет.</div>
+      <div class="muted">Каждый ролик за награду (×2, колесо, азот) тоже отменяет один такой показ.</div>
     `, () => {
       on('#bNoDeal', next);
-      on('#bDeal', () => showAd(() => showAd(() => { meta.amnestyUntil = Date.now() + FORCED_AD.amnestyHours * 3600e3; persistMeta(); next(); }, 'Реклама', 'Ролик 2 из 2'), 'Реклама', 'Ролик 1 из 2'));
+      on('#bDeal', () => showAd(() => showAd(() => { meta.amnestyUntil = Date.now() + FORCED_AD.amnestyHours * 3600e3; persistMeta(); next(); }, 'Реклама', 'Ролик 2 из 2', false), 'Реклама', 'Ролик 1 из 2', false));
     });
   }, 'Реклама между миссиями', 'Здесь будет принудительный ролик');
 }
 
-function showAd(done, title = 'Реклама', text = 'Здесь будет ролик рекламной сети') {
+// credit: добровольный ролик за награду гасит один будущий принудительный показ (у роликов сделки — нет, за них сутки тишины).
+function showAd(done, title = 'Реклама', text = 'Здесь будет ролик рекламной сети', credit = true) {
   if (meta.noAds && title === 'Реклама') { done(); return; } // купившим «без рекламы» награды — без роликов
-  if (title === 'Реклама') { meta.lastRewarded = Date.now(); persistMeta(); }
+  if (title === 'Реклама') { meta.lastRewarded = Date.now(); if (credit) meta.adCredits++; persistMeta(); }
   const el = $('#ad');
   el.classList.remove('hidden');
   let n = 3;
@@ -799,12 +809,13 @@ if (DEBUG) {
     const k = e.target.dataset.k;
     if (!k) return;
     if (k === 'res') { save.res += 1000; persist(); if (!game) showMenu(); return; }
-    if (k === 'ad') { Object.assign(meta, { playedCount: 99, sinceForced: 99, lastForced: 0, lastRewarded: 0, amnestyUntil: 0, adFreeDay: '', purchased: false, noAds: false }); persistMeta(); afterMission(showMenu); return; }
+    if (k === 'ad') { Object.assign(meta, { playedCount: 99, sinceForced: 99, lastForced: 0, adCredits: 0, amnestyUntil: 0, adFreeDay: '', purchaseDay: '', noAds: false }); persistMeta(); afterMission(showMenu); return; }
     if (!game) return;
     if (k === 'win') { game.lines = game.target - 1; return; }
     game.cat.force(k);
   });
   window.__save = () => save;
+  window.__meta = () => meta;
 }
 
 showMenu();
