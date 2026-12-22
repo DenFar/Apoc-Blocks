@@ -13,9 +13,11 @@ export const CAT_INFO = {
 };
 
 // Миссия 1: землетрясение и радиация, дальше по одной новой угрозе за миссию.
-export const UNLOCK = ['quake', 'radiation', 'meteors', 'magma', 'garbage', 'anomaly'];
-export const availableFor = m => UNLOCK.slice(0, Math.min(UNLOCK.length, 2 + m));
-export const newThreatFor = m => (m >= 1 && m + 1 < UNLOCK.length ? UNLOCK[m + 1] : null);
+// С какой миссии (индекс с нуля) встречается угроза. Новая — раз в две миссии, чтобы успевать строить защиту.
+export const UNLOCK_AT = { quake: 0, radiation: 2, meteors: 4, magma: 6, garbage: 8, anomaly: 10 };
+export const UNLOCK = Object.keys(UNLOCK_AT);
+export const availableFor = m => UNLOCK.filter(k => UNLOCK_AT[k] <= m);
+export const newThreatFor = m => (m > 0 && UNLOCK.find(k => UNLOCK_AT[k] === m)) || null;
 
 const rint = n => Math.floor(Math.random() * n);
 const pick = a => a[rint(a.length)];
@@ -274,7 +276,7 @@ export class CataclysmManager {
   constructor(g) {
     this.g = g;
     this.reset();
-    this.base = g.d.first; // первый катаклизм — зависит от сложности
+    this.base = g.d.first + (g.mission === 0 ? 8 : 0); // первый катаклизм — зависит от сложности; в первой миссии позже
   }
 
   reset() {
@@ -291,7 +293,7 @@ export class CataclysmManager {
     this.marks = [];
   }
 
-  interval() { return (Math.max(13, 28 - this.g.mission * 1.5) + Math.random() * 6) * this.g.d.interval; }
+  interval() { return (Math.max(13, 28 - this.g.mission * 1.5) + Math.random() * 6) * this.g.d.interval * (this.g.mission === 0 ? 1.5 : 1); }
 
   // Пауза до следующего катаклизма сжимается к 8 с по мере роста тревоги.
   threshold() { const gap = this.g.d.gap; return gap + Math.max(0, this.base - gap) * (1 - this.g.pressure); }
@@ -330,6 +332,7 @@ export class CataclysmManager {
     this.data = {};
     this.boost = this.g.boosted;
     this.g.sfx('alarm');
+    this.g.onEvent('warn', id);
     this.cur.warnStart?.(this.g, this);
   }
 
@@ -338,6 +341,7 @@ export class CataclysmManager {
     this.cur?.finish?.(this.g, this);
     this.phase = 'idle';
     this.g.multUntil = this.g.time + 4;
+    this.g.onEvent('catEnd', this.curId);
     this.last = this.curId;
     this.cur = null;
     this.curId = null;

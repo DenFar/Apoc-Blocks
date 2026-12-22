@@ -11,8 +11,9 @@ const LINE_POINTS = [0, 100, 300, 600, 1000, 1500];
 const RELIEF = 0.25, RELIEF_X2 = 0.12; // сколько снимает одна линия (обычная / под ×2)
 
 export class Game {
-  constructor({ mission = 0, modules = {}, sfx = () => {}, onEnd = () => {}, tutorial = false, diff = 'normal' } = {}) {
+  constructor({ mission = 0, modules = {}, sfx = () => {}, onEnd = () => {}, onEvent = () => {}, tutorial = false, diff = 'normal' } = {}) {
     this.mission = mission;
+    this.onEvent = onEvent;
     this.diff = DIFF[diff] ? diff : 'normal';
     this.d = DIFF[this.diff];
     this.raw = 0; // очки без множителя сложности — из них считаются ресурсы

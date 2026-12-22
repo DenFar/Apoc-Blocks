@@ -5,17 +5,17 @@ const slotKey = n => `apocblocks.slot.${n}`;
 export const SLOTS = 3;
 
 export const MODULES = [
-  { id: 'shield', name: 'Свинцовая обшивка',      desc: 'Радиация выжигает меньше клеток',          icon: 'radiation' },
-  { id: 'stab',   name: 'Стабилизаторы',          desc: 'Землетрясение сдвигает меньше рядов',      icon: 'quake' },
-  { id: 'drain',  name: 'Дренаж и затворы',       desc: 'Магма и выбросы снизу слабее',            icon: 'magma' },
-  { id: 'net',    name: 'Противометеорная сетка', desc: 'Меньше метеоритов',                        icon: 'meteor' },
-  { id: 'anchor', name: 'Гравитационный якорь',   desc: 'Аномалия короче, фигуры реже перестраиваются', icon: 'anomaly' },
+  { id: 'shield', threats: ['radiation'], name: 'Свинцовая обшивка',      desc: 'Радиация выжигает меньше клеток',          icon: 'radiation' },
+  { id: 'stab',   threats: ['quake'], name: 'Стабилизаторы',          desc: 'Землетрясение сдвигает меньше рядов',      icon: 'quake' },
+  { id: 'drain',  threats: ['magma', 'garbage'], name: 'Дренаж и затворы',       desc: 'Магма и выбросы снизу слабее',            icon: 'magma' },
+  { id: 'net',    threats: ['meteors'], name: 'Противометеорная сетка', desc: 'Меньше метеоритов',                        icon: 'meteor' },
+  { id: 'anchor', threats: ['anomaly'], name: 'Гравитационный якорь',   desc: 'Аномалия короче, фигуры реже перестраиваются', icon: 'anomaly' },
 ];
-export const COSTS = [150, 350, 700];
+export const COSTS = [200, 500, 1000];
 export const MAX_LVL = 3;
 
 export function defaults() {
-  return { res: 0, mission: 0, modules: { shield: 0, stab: 0, drain: 0, net: 0, anchor: 0 }, best: 0, pure: true, tutorialRewarded: false, diff: 'normal', hardOnly: true, nitro: 0, nitroDay: '', nitroAds: 0, nitroUsed: 0, capsulesUsed: 0, ach: [], diffsUsed: [], damaged: null, lossStreak: 0, capsules: 0 };
+  return { res: 0, mission: 0, modules: { shield: 0, stab: 0, drain: 0, net: 0, anchor: 0 }, best: 0, pure: true, tutorialRewarded: false, diff: 'normal', hardOnly: true, nitro: 0, nitroDay: '', nitroAds: 0, nitroUsed: 0, capsulesUsed: 0, ach: [], diffsUsed: [], damaged: null, lossStreak: 0, capsules: 0, seen: [] };
 }
 
 function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
@@ -30,7 +30,7 @@ export function loadMeta() {
     if (old) { write(slotKey(1), old); m.muted = !!old.muted; m.tutorialSeen = !!old.tutorialSeen; }
     write(META_KEY, m);
   }
-  const d = { current: 1, tutorialSeen: false, completedOn: {}, ach: [], wheelDay: '', wheelFree: 0, wheelAds: 0, adFreeDay: '', noAds: false,
+  const d = { current: 1, tutorialSeen: false, completedOn: {}, ach: [], wheelDay: '', wheelFree: 0, wheelAds: 0, adFreeDay: '', noAds: false, adaptiveTut: true,
     purchaseDay: '', adCredits: 0, lastRewarded: 0, lastForced: 0, sinceForced: 0, playedCount: 0, amnestyUntil: 0, sfxOn: true, sfxVol: 0.8, musicOn: true, musicVol: 0.5, vibrate: true };
   if (m.muted !== undefined && m.sfxOn === undefined) { m.sfxOn = !m.muted; m.musicOn = !m.muted; } // старая настройка «звук выкл»
   delete m.muted;

@@ -94,6 +94,7 @@ function frame(now) {
     renderer.draw(game, now / 1000);
     hud();
     alarm(game.pressure, game.boosted, game.d.boostAt);
+    if (game.boosted && game.state === 'play') coach('boost');
     nitroHud();
     setMusicIntensity(game.pressure);
     tip();
@@ -183,7 +184,7 @@ function showMenu() {
   const ready = M.readiness(save), pct = Math.round(ready * 100);
   const nt = newThreatFor(save.mission);
   let notice;
-  if (save.mission === 0) notice = `<div class="notice">Угрозы: ${availableFor(0).map(k => CAT_INFO[k].name.toLowerCase()).join(' и ')}. Перед каждой будет предупреждение.</div>`;
+  if (save.mission === 0) notice = `<div class="notice">Первая угроза — ${CAT_INFO.quake.name.toLowerCase()}. Перед каждым катаклизмом будет предупреждение. Бункер откроется после первой миссии.</div>`;
   else if (nt) notice = `<div class="notice new"><span class="ni">${ICONS[CAT_INFO[nt].icon]}</span><span><b>Новая угроза: ${CAT_INFO[nt].name}</b><br>${CAT_INFO[nt].hint}</span></div>`;
   else notice = '';
   const done = ready >= 1;
@@ -202,7 +203,7 @@ function showMenu() {
     <div class="diff">${Object.entries(DIFF).map(([k, d]) => `<button class="btn small ${save.diff === k ? 'on' : ''}" data-diff="${k}">${d.name}<small>очки ×${d.score}</small></button>`).join('')}</div>
     ${save.diff === 'hard' && save.hardOnly && !done ? '<div class="muted">Пройди весь бункер на «Сложно» — получишь кое-что латунное.</div>' : ''}
     <button class="btn big" id="bPlay">Миссия ${save.mission + 1}</button>
-    <button class="btn" id="bBunker">Строить бункер</button>
+    <button class="btn" id="bBunker" ${save.mission === 0 ? 'disabled' : ''}>${save.mission === 0 ? 'Бункер — после первой миссии' : 'Строить бункер'}</button>
     <div class="nitro-row">
       <span class="ni">${ICONS.nitro}</span><span><b>Азот: ${save.nitro}</b><small>${gift ? `+${NITRO_DAILY} сегодня в подарок` : '30 с медленного падения'}</small></span>
       <span class="ni">${ICONS.capsule}</span><span><b>Капсулы: ${save.capsules}</b><small>отмена проигрыша</small></span>
@@ -235,6 +236,7 @@ function showSettings() {
       ${sw('sMusic', meta.musicOn, 'Музыка')}
       ${vol('vMusic', meta.musicVol, !meta.musicOn)}
       ${sw('sVib', meta.vibrate && canVibrate, 'Вибрация')}
+      ${sw('sTut', meta.adaptiveTut, 'Подсказки по ходу игры')}
       ${canVibrate ? '' : '<div class="muted">На этом устройстве браузер вибрацию не поддерживает (так на iPhone). В приложении из магазина она будет.</div>'}
     </div>
     <button class="btn" id="bBack">Назад</button>
@@ -258,6 +260,7 @@ function showSettings() {
     const vib = overlay.querySelector('#sVib');
     if (!canVibrate) vib.disabled = true;
     bind('sVib', 'vibrate', el => { if (el.checked) haptic('alarm'); });
+    bind('sTut', 'adaptiveTut');
   });
 }
 
@@ -576,7 +579,12 @@ function showHelp() {
 
 function showBunker() {
   const pct = Math.round(M.readiness(save) * 100);
-  const rows = M.MODULES.map(m => {
+  const known = availableFor(save.mission);
+  const isKnown = m => m.threats.some(t => known.includes(t));
+  const rows = [...M.MODULES].sort((a, b) => isKnown(b) - isKnown(a)).map(m => {
+    if (!m.threats.some(t => known.includes(t))) {
+      return `<div class="mod locked"><span class="mi">${ICONS.help}</span><span class="md"><b>???</b><small>Откроется, когда столкнёмся с новой угрозой</small></span></div>`;
+    }
     const lvl = save.modules[m.id];
     const max = lvl >= M.MAX_LVL;
     const cost = max ? 0 : M.COSTS[lvl];
@@ -643,8 +651,42 @@ function startMission() {
   setMusicMode('game');
   document.body.classList.add('playing');
   renderStock();
-  game = new Game({ mission: save.mission, modules: { ...save.modules, ...(save.damaged ? { [save.damaged]: 0 } : {}) }, diff: save.diff, sfx: gameSfx, onEnd: r => setTimeout(() => showResult(r), 700) });
+  game = new Game({ mission: save.mission, modules: { ...save.modules, ...(save.damaged ? { [save.damaged]: 0 } : {}) }, diff: save.diff, sfx: gameSfx, onEnd: r => setTimeout(() => showResult(r), 700), onEvent: gameEvent });
   if (DEBUG) window.__game = game;
+  coach('controls');
+}
+
+// ---------- Адаптивное обучение: подсказка в момент, когда что-то случилось впервые ----------
+const COACH = {
+  controls: { title: 'Управление', text: '◀ ▶ — двигать, ⟳ или тап по стакану — повернуть, ▼ — ускорить, ⤓ или резкий свайп вниз — сбросить. Собери нужное число линий.' },
+  quake: { icon: 'quake', title: 'Землетрясение', text: 'Пара рядов сдвинется вбок, а всё, что повиснет без опоры, осыплется вниз. Не оставляй нависающих кусков. Защита — «Стабилизаторы».' },
+  radiation: { icon: 'radiation', title: 'Радиация', text: 'Выжжет несколько клеток внизу, иногда — в падающей фигуре. Дыры удобно затыкать мелкими фигурами. Защита — «Свинцовая обшивка».' },
+  meteors: { icon: 'meteor', title: 'Метеоритный дождь', text: 'Метеориты упадут в подсвеченные колонки и рассыплются. Подставь под них фигуру — сгорят, а тебе бонус. Защита — «Противометеорная сетка».' },
+  magma: { icon: 'magma', title: 'Магма', text: 'Затопит нижние ряды — играть придётся вслепую, — а потом сожжёт их без очков. Защита — «Дренаж и затворы».' },
+  garbage: { icon: 'garbage', title: 'Выброс снизу', text: 'Снизу поднимутся мусорные ряды с одной дыркой — её и нужно заткнуть. Защита — «Дренаж и затворы».' },
+  anomaly: { icon: 'anomaly', title: 'Гравитационная аномалия', text: 'Фигуры вылетают как попало и иногда перестраиваются на лету. Пока фигура дрожит, она не падает и не прилипает. Защита — «Гравитационный якорь».' },
+  x2: { title: 'Очки ×2', text: 'Катаклизм позади! Ещё 4 секунды линии дают двойные очки — самое время собрать пару.' },
+  boost: { title: 'Тревога', text: 'Ты давно не собирал линий — тревога перевалила за отметку. Катаклизмы стали чаще и злее, фигуры быстрее. Любая линия её снижает.' },
+};
+
+function coach(key) {
+  if (!meta.adaptiveTut || !game || game.isTutorial || save.seen.includes(key)) return;
+  save.seen.push(key);
+  persist();
+  game.pause();
+  const c = COACH[key];
+  show(`
+    ${c.icon ? `<div class="coach-ic">${ICONS[c.icon]}</div>` : ''}
+    <h2>${c.title}</h2>
+    <p>${c.text}</p>
+    <button class="btn big" id="bGotIt">Понятно</button>
+    <div class="muted">Подсказки отключаются в настройках.</div>
+  `, () => on('#bGotIt', () => { hide(); game.resume(); }));
+}
+
+function gameEvent(type, id) {
+  if (type === 'warn') coach(id);
+  if (type === 'catEnd') setTimeout(() => { if (game && game.state === 'play') coach('x2'); }, 50);
 }
 
 function showResult(r) {
