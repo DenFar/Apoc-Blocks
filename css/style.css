@@ -202,6 +202,8 @@ body.morphing .ctl [data-act=soft], body.morphing .ctl [data-act=hard] { opacity
 body.ready .ctl { visibility: hidden; }
 body.ready #pauseBtn { visibility: hidden; }
 
+.dmg { color: #d0342c !important; opacity: 1 !important; font-weight: 700; }
+
 /* Ачивки */
 .achs { display: flex; flex-direction: column; gap: 8px; }
 .ach { display: flex; align-items: center; gap: 10px; background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 8px 10px; text-align: left; }

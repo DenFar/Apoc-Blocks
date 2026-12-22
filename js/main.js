@@ -6,7 +6,7 @@ import { bindInput } from './input.js';
 import * as M from './meta.js';
 import { CAT_INFO, availableFor, newThreatFor } from './cataclysms.js';
 import { ICONS, dogSVG, dogSuitSVG, dogFrozenSVG, dogPortalSVG, dogStairsSVG } from './icons.js';
-import { DIFF, NITRO_DAILY, NITRO_AD, NITRO_AD_PER_DAY, NITRO_PACK } from './config.js';
+import { DIFF, NITRO_DAILY, NITRO_AD, NITRO_AD_PER_DAY, NITRO_PACK, LOSS_RES_SHARE, LOSS_GRACE_STREAK } from './config.js';
 
 const $ = s => document.querySelector(s);
 const DEBUG = new URLSearchParams(location.search).has('debug');
@@ -260,6 +260,34 @@ function showSettings() {
   });
 }
 
+// ---------- Последствия проигрыша ----------
+// Считаем заранее, чтобы показать на экране проигрыша до выбора «капсула / забрать».
+function planLossPenalty(diffKey) {
+  const kind = DIFF[diffKey]?.penalty || 'none';
+  if (kind === 'none') return { kind: 'none' };
+  if ((save.lossStreak || 0) + 1 >= LOSS_GRACE_STREAK) return { kind: 'grace' };
+  const built = M.MODULES.filter(m => save.modules[m.id] > 0);
+  const mod = built.length ? built[Math.floor(Math.random() * built.length)] : null;
+  const cost = kind === 'full' ? Math.floor(save.res * LOSS_RES_SHARE) : 0;
+  return { kind, mod, cost };
+}
+
+function applyLossPenalty(p) {
+  save.lossStreak = p.kind === 'grace' ? 0 : (save.lossStreak || 0) + 1;
+  save.damaged = p.mod ? p.mod.id : null;
+  if (p.cost) save.res = Math.max(0, save.res - p.cost);
+  persist();
+}
+
+function penaltyText(p) {
+  if (p.kind === 'none') return '';
+  if (p.kind === 'grace') return '<div class="notice">Передышка: третий проигрыш подряд — на этот раз без последствий. Попробуй азот или сложность пониже.</div>';
+  const parts = [];
+  if (p.mod) parts.push(`обрушение — «${p.mod.name}» не будет работать следующую миссию`);
+  if (p.cost) parts.push(`${p.cost} ресурсов уйдёт на ремонт`);
+  return parts.length ? `<div class="notice new"><span><b>Если не отмотать время:</b> ${parts.join(', ')}.</span></div>` : '';
+}
+
 // ---------- Ачивки ----------
 const ACHS = [
   { id: 'over_the_top', name: 'Over the top!', art: () => dogSVG(true), desc: 'Весь бункер без единого проигрыша.',
@@ -350,6 +378,7 @@ function showReady() {
     <div class="ready-card">
       <b>Миссия ${save.mission + 1}</b> · ${DIFF[save.diff].name} · цель: ${target} линий
       <small>${nt ? `Новая угроза: ${CAT_INFO[nt].name.toLowerCase()}. ` : ''}Угрозы: ${threats}.${save.nitro ? ` Азот: ${save.nitro} шт.` : ''}</small>
+      ${save.damaged ? `<small class="dmg">Не работает после обрушения: «${M.MODULES.find(m => m.id === save.damaged).name}». Починится после этой миссии.</small>` : ''}
     </div>
     <button class="btn big start" id="bStart">Старт</button>
     <button class="btn small" id="bReadyBack">Назад в меню</button>`;
@@ -426,6 +455,7 @@ function showHelp() {
       <li>Перед катаклизмом мигает рамка и звучит сирена — у тебя есть пара секунд подготовиться.</li>
       <li>Во время катаклизма и сразу после него линии дают <b>×2 очков</b>.</li>
       <li>Во время <b>гравитационной аномалии</b> фигура может перестроиться на лету. Пока она дрожит, она не падает и не прилипает, а кнопки вниз не работают.</li>
+      <li><b>Проигрыш</b> на «Нормально» выводит из строя одну защиту на следующую миссию, на «Сложно» ещё и забирает 10% ресурсов на ремонт. Капсула времени отменяет проигрыш вместе с последствиями. Третий проигрыш подряд — без последствий.</li>
       <li><b>Жидкий азот</b> (снежинка вверху, клавиша N): 30 секунд фигуры падают в 1,6 раза медленнее. На сдвиги вбок и метеориты не действует. ${NITRO_DAILY} капсулы в день бесплатно.</li>
       <li><b>Тревога</b> растёт, пока ты не собираешь линии. Чем она выше, тем чаще катаклизмы и быстрее падают фигуры, а за отметкой 70% катаклизмы ещё и сильнее. Линия снимает тревогу, но линия под ×2 — вдвое слабее.</li>
       <li>Собери нужное число линий, получи ресурсы и строй защиту: она ослабляет катаклизмы.</li>
@@ -444,7 +474,7 @@ function showBunker() {
     const pips = Array.from({ length: M.MAX_LVL }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
     return `<div class="mod">
       <span class="mi">${ICONS[m.icon]}</span>
-      <span class="md"><b>${m.name}</b><small>${m.desc}</small><span class="pips">${pips}</span></span>
+      <span class="md"><b>${m.name}</b><small>${m.desc}</small>${save.damaged === m.id ? '<small class="dmg">Обрушение: не работает следующую миссию</small>' : ''}<span class="pips">${pips}</span></span>
       ${max ? `<span class="maxed">Готово</span>` : `<button class="btn small build" data-id="${m.id}" ${save.res < cost ? 'disabled' : ''}>${cost}</button>`}
     </div>`;
   }).join('');
@@ -502,7 +532,7 @@ function startMission() {
   hide();
   resetHud();
   setMusicMode('game');
-  game = new Game({ mission: save.mission, modules: { ...save.modules }, diff: save.diff, sfx: gameSfx, onEnd: r => setTimeout(() => showResult(r), 700) });
+  game = new Game({ mission: save.mission, modules: { ...save.modules, ...(save.damaged ? { [save.damaged]: 0 } : {}) }, diff: save.diff, sfx: gameSfx, onEnd: r => setTimeout(() => showResult(r), 700) });
   if (DEBUG) window.__game = game;
 }
 
@@ -539,6 +569,8 @@ function showResult(r) {
         save.mission++;
         if (r.diff !== 'hard') save.hardOnly = false;
         if (!save.diffsUsed.includes(r.diff)) save.diffsUsed.push(r.diff);
+        save.damaged = null; // поломка была на одну миссию
+        save.lossStreak = 0;
         persist();
         showMenu();
         checkAch();
@@ -550,15 +582,17 @@ function showResult(r) {
     const half = Math.floor(reward / 2);
     save.pure = false; // проигрыш закрывает «Over the top!», даже если потом спасла капсула
     persist();
+    const pen = planLossPenalty(r.diff);
     show(`
       <h2>Бункер завален!</h2>
       <div class="score-big">${r.score}</div>
       <div class="muted">очков · линий: ${r.lines} из ${game.target} · ${dname}</div>
       ${game.capsuleUsed ? '' : `<button class="btn ad" id="bCapsule">Капсула времени<br><small>реклама · пустой стакан, очки сохраняются</small></button>`}
       <button class="btn" id="bHalf">Забрать половину: +${half}</button>
+      ${penaltyText(pen)}
     `, () => {
       on('#bCapsule', () => showAd(() => { hide(); game.useCapsule(); save.capsulesUsed = (save.capsulesUsed || 0) + 1; persist(); checkAch(); }));
-      on('#bHalf', () => { save.res += half; persist(); showMenu(); });
+      on('#bHalf', () => { save.res += half; save.damaged = null; applyLossPenalty(pen); showMenu(); });
     });
   }
 }
@@ -588,7 +622,11 @@ function togglePause() {
   `, () => {
     on('#bResume', () => { hide(); game.resume(); });
     on('#bQuit', () => {
-      if (!game.isTutorial) { save.pure = false; persist(); } // выход из миссии = проигрыш
+      if (!game.isTutorial) { // выход из миссии = проигрыш, с теми же последствиями
+        save.pure = false;
+        save.damaged = null;
+        applyLossPenalty(planLossPenalty(game.diff));
+      }
       showMenu();
     });
   });
