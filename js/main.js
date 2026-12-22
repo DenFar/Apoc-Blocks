@@ -185,15 +185,15 @@ function showMenu() {
   else notice = '';
   const done = ready >= 1;
   show(`
-    <h1 class="title">APOCALYPTIC<br><span>BLOCKS</span></h1>
-    <div class="act">Акт I · Бункер · Игра ${meta.current}</div>
-    <div class="hero">
-      <button class="round-btn" id="bSettings" aria-label="Настройки">${ICONS.gear}</button>
-      ${dogSVG(done && save.pure)}
-      <button class="round-btn" id="bHelpMenu" aria-label="Помощь">${ICONS.help}</button>
+    <div class="menu-head">
+      <h1 class="title">APOCALYPTIC<br><span>BLOCKS</span></h1>
+      <button class="round-btn left" id="bSettings" aria-label="Настройки">${ICONS.gear}</button>
+      <button class="round-btn right" id="bHelpMenu" aria-label="Помощь">${ICONS.help}</button>
     </div>
+    <div class="act">Акт I · Бункер · Игра ${meta.current}</div>
+    ${dogSVG(done && save.pure)}
     ${done ? `<div class="notice done"><b>Бункер достроен!</b><br>Сейсмологи сообщают о мега-цунами… Акт II «Ковчег» — скоро.</div>` : ''}
-    ${done && save.pure ? `<div class="badge"><b>Over the top!</b> Пройдено без единой помощи.</div>` : ''}
+    ${done && save.pure ? `<div class="badge"><b>Over the top!</b> Весь бункер без единого проигрыша.</div>` : ''}
     ${done && save.hardOnly && save.mission > 0 ? `<div class="badge brass-badge">${dogSuitSVG}<span><b>Brass balls</b><br>Весь бункер построен на «Сложно». Уважение.</span></div>` : ''}
     <div class="res"><span>Ресурсы</span><b>${save.res}</b></div>
     <div class="ready"><span>Готовность бункера: ${pct}%</span><div class="bar"><i style="width:${pct}%"></i></div></div>
@@ -476,6 +476,8 @@ function showResult(r) {
     });
   } else {
     const half = Math.floor(reward / 2);
+    save.pure = false; // проигрыш закрывает «Over the top!», даже если потом спасла капсула
+    persist();
     show(`
       <h2>Бункер завален!</h2>
       <div class="score-big">${r.score}</div>
@@ -513,7 +515,10 @@ function togglePause() {
     <button class="btn small" id="bQuit">Выйти в меню (без награды)</button>
   `, () => {
     on('#bResume', () => { hide(); game.resume(); });
-    on('#bQuit', showMenu);
+    on('#bQuit', () => {
+      if (!game.isTutorial) { save.pure = false; persist(); } // выход из миссии = проигрыш
+      showMenu();
+    });
   });
 }
 

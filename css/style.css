@@ -173,10 +173,12 @@ body.morphing .ctl [data-act=soft], body.morphing .ctl [data-act=hard] { opacity
 .maxed { font-weight: 900; color: #2e8b57; padding: 0 6px; }
 .build { min-width: 64px; }
 
-/* Меню: шестерёнка и вопрос по бокам от таксы */
-.hero { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.hero .dog { flex: 1; min-width: 0; max-width: 190px; }
-.round-btn { width: 52px; height: 52px; flex: none; border-radius: 50%; border: 3px solid var(--ink); background: #fff; box-shadow: 0 4px 0 var(--ink); padding: 8px; cursor: pointer; }
+/* Меню: шестерёнка и вопрос по бокам от слова BLOCKS — спокойные, цвета панели */
+.menu-head { position: relative; }
+.round-btn { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 3px solid var(--ink); background: var(--cream); box-shadow: 0 3px 0 var(--ink); padding: 7px; cursor: pointer; }
+.menu-head .round-btn { position: absolute; bottom: 2px; }
+.menu-head .round-btn.left { left: 0; }
+.menu-head .round-btn.right { right: 0; }
 .round-btn svg { width: 100%; height: 100%; display: block; }
 .round-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
 
@@ -237,3 +239,8 @@ body.ready #pauseBtn { visibility: hidden; }
 
 #debug { position: fixed; z-index: 30; top: 60px; left: 2px; right: 2px; display: flex; flex-wrap: wrap; gap: 3px; pointer-events: none; }
 #debug button { pointer-events: auto; font-size: 10px; padding: 3px 5px; opacity: .8; }
+@media (max-width: 360px) {
+  .title { font-size: 24px; }
+  .title span { font-size: 32px; }
+  .round-btn { width: 38px; height: 38px; padding: 6px; }
+}
