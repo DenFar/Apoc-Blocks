@@ -204,19 +204,10 @@ function showMenu() {
     ${save.diff === 'hard' && save.hardOnly && !done ? '<div class="muted">Пройди весь бункер на «Сложно» — получишь кое-что латунное.</div>' : ''}
     <button class="btn big" id="bPlay">Миссия ${save.mission + 1}</button>
     <button class="btn" id="bBunker" ${save.mission === 0 ? 'disabled' : ''}>${save.mission === 0 ? 'Бункер — после первой миссии' : 'Строить бункер'}</button>
-    <div class="nitro-row">
-      <span class="ni">${ICONS.nitro}</span><span><b>Азот: ${save.nitro}</b><small>${gift ? `+${NITRO_DAILY} сегодня в подарок` : '30 с медленного падения'}</small></span>
-      <span class="ni">${ICONS.capsule}</span><span><b>Капсулы: ${save.capsules}</b><small>отмена проигрыша</small></span>
-    </div>
-    <div class="row eq">
-      <button class="btn small icon-label" id="bWheel">${ICONS.wheel}<span>Колесо${wheelState().free > 0 ? ' <i class="dot"></i>' : ''}<small>${wheelState().free > 0 ? 'бесплатная прокрутка!' : wheelState().ads > 0 ? 'ещё ' + wheelState().ads + ' за рекламу' : 'завтра снова'}</small></span></button>
-      <button class="btn small icon-label" id="bShop">${ICONS.shop}<span>Магазин<small>азот, капсулы</small></span></button>
-    </div>
+    ${gift ? `<div class="notice done">Сегодня в подарок: азот ×${NITRO_DAILY}. Запасы, колесо и магазин — на экране миссии.</div>` : ''}
     ${save.best ? `<div class="muted">Рекорд: ${save.best}</div>` : ''}
   `, () => {
     on('#bPlay', showReady);
-    on('#bWheel', () => showWheel(showMenu));
-    on('#bShop', () => showShop(showMenu));
     overlay.querySelectorAll('[data-diff]').forEach(b => b.addEventListener('click', () => { save.diff = b.dataset.diff; persist(); showMenu(); }));
     on('#bBunker', showBunker);
     on('#bSettings', showSettings);
