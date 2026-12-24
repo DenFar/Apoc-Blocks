@@ -15,7 +15,7 @@ export const COSTS = [200, 500, 1000];
 export const MAX_LVL = 3;
 
 export function defaults() {
-  return { res: 0, mission: 0, modules: { shield: 0, stab: 0, drain: 0, net: 0, anchor: 0 }, best: 0, pure: true, tutorialRewarded: false, diff: 'normal', hardOnly: true, nitro: 0, nitroDay: '', nitroAds: 0, nitroUsed: 0, capsulesUsed: 0, ach: [], diffsUsed: [], damaged: null, lossStreak: 0, capsules: 0, seen: [], met: [] };
+  return { res: 0, mission: 0, modules: { shield: 0, stab: 0, drain: 0, net: 0, anchor: 0 }, best: 0, pure: true, tutorialRewarded: false, diff: 'normal', hardOnly: true, nitro: 0, nitroDay: '', nitroAds: 0, nitroUsed: 0, capsulesUsed: 0, ach: [], diffsUsed: [], damaged: null, lossStreak: 0, capsules: 0, seen: [], met: [], digBest: 0, digTotal: 0 };
 }
 
 function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
@@ -30,7 +30,7 @@ export function loadMeta() {
     if (old) { write(slotKey(1), old); m.muted = !!old.muted; m.tutorialSeen = !!old.tutorialSeen; }
     write(META_KEY, m);
   }
-  const d = { current: 1, tutorialSeen: false, completedOn: {}, ach: [], wheelDay: '', wheelFree: 0, wheelAds: 0, adFreeDay: '', noAds: false, adaptiveTut: true,
+  const d = { current: 1, tutorialSeen: false, completedOn: {}, ach: [], wheelDay: '', wheelFree: 0, wheelAds: 0, adFreeDay: '', noAds: false, adaptiveTut: true, digTop: [],
     purchaseDay: '', adCredits: 0, lastRewarded: 0, lastForced: 0, sinceForced: 0, playedCount: 0, amnestyUntil: 0, sfxOn: true, sfxVol: 0.8, musicOn: true, musicVol: 0.5, vibrate: true };
   if (m.muted !== undefined && m.sfxOn === undefined) { m.sfxOn = !m.muted; m.musicOn = !m.muted; } // старая настройка «звук выкл»
   delete m.muted;

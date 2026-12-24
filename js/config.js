@@ -1,8 +1,9 @@
 // Общие константы. Стакан акта I: 10×10 видимых рядов + 2 скрытых сверху для появления фигур.
 export const W = 10;
-export const H = 10;
 export const HIDDEN = 2;
-export const HT = H + HIDDEN;
+// Высота стакана меняется по режиму (бункер — 10 рядов, бесконечное рытьё — 12), поэтому живёт в объекте.
+export const DIM = { H: 10, HT: 10 + HIDDEN };
+export function setRows(h) { DIM.H = h; DIM.HT = h + HIDDEN; }
 
 // Индексы цветов клеток. 0 — пусто.
 export const GARBAGE = 8;

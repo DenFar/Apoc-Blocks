@@ -82,6 +82,22 @@ export const dogStairsSVG = `<svg class="dog" viewBox="0 0 250 150" aria-hidden=
   <g transform="translate(30 52) scale(.5)">${dogBody(true)}</g>
 </svg>`;
 
+// Такса в яме с лопатой; рядом табличка глубины. Для ачивок бесконечного рытья.
+export function dogDigSVG(label, deep = 0) {
+  const layers = ['#a0703c', '#8a5a2b', '#6e4520', '#57361a', '#3f2713'];
+  return `<svg class="dog" viewBox="0 0 250 150" aria-hidden="true">
+    <rect x="0" y="0" width="250" height="44" fill="#bfe6ff"/>
+    ${layers.map((c, i) => `<rect x="0" y="${44 + i * 22}" width="250" height="22" fill="${c}"/>`).join('')}
+    ${deep ? '<path d="M150 150 L150 60 L176 60 L176 150 Z" fill="#9aa0a6" stroke="#1d1b2e" stroke-width="3"/><path d="M140 60 L186 60 L163 14 Z" fill="none" stroke="#1d1b2e" stroke-width="4" stroke-linejoin="round"/><path d="M149 45 L177 45 M155 32 L171 32" stroke="#1d1b2e" stroke-width="3"/>' : ''}
+    <path d="M8 150 L8 96 Q60 70 120 96 L120 150 Z" fill="#2a1a0e" opacity=".55"/>
+    <g transform="translate(6 74) scale(.5)">${dogBody(true)}</g>
+    <path d="M104 64 L132 30" stroke="#1d1b2e" stroke-width="6" stroke-linecap="round"/><path d="M104 64 L132 30" stroke="#c27a45" stroke-width="3" stroke-linecap="round"/>
+    <path d="M128 26 L140 22 L138 36 Z" fill="#9aa0a6" stroke="#1d1b2e" stroke-width="2.5" stroke-linejoin="round"/>
+    <rect x="${deep ? 190 : 160}" y="10" width="${deep ? 56 : 80}" height="26" rx="5" fill="#fff3d6" stroke="#1d1b2e" stroke-width="3"/>
+    <text x="${deep ? 218 : 200}" y="29" text-anchor="middle" font-size="${deep ? 12 : 15}" font-weight="900" fill="#1d1b2e">${label}</text>
+  </svg>`;
+}
+
 // «Hell Freezes Over»: такса вмёрзла в глыбу льда, по льду бегут трещины.
 export const dogFrozenSVG = `<svg class="dog" viewBox="0 0 250 150" aria-hidden="true">
   <defs><linearGradient id="iceG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e6f8ff"/><stop offset="1" stop-color="#8fd3f4"/></linearGradient></defs>

@@ -207,6 +207,13 @@ body.ready #pauseBtn { visibility: hidden; }
 .mod.locked { opacity: .55; border-style: dashed; }
 .coach-ic svg { width: 56px; height: 56px; display: block; margin: 0 auto; }
 
+.btn.dig { background: linear-gradient(#c9a27a, #8a5a2b); color: #fff; text-shadow: 0 1px 0 var(--ink); display: flex; flex-direction: column; }
+.btn.dig small { font-weight: 600; font-size: 12px; opacity: .9; }
+.leader { text-align: left; margin: 0; padding-left: 26px; display: flex; flex-direction: column; gap: 3px; max-height: 180px; overflow-y: auto; }
+.leader li { padding: 2px 6px; border-radius: 8px; }
+.leader li.me { background: #ffe7a3; }
+.leader li span { font-size: 12px; opacity: .7; margin-left: 8px; }
+
 /* Ачивки */
 .achs { display: flex; flex-direction: column; gap: 8px; }
 .ach { display: flex; align-items: center; gap: 10px; background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 8px 10px; text-align: left; }

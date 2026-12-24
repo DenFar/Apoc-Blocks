@@ -1,13 +1,13 @@
 // Операции над сеткой. grid[y][x], y = 0 — верх (скрытые ряды), значение — индекс цвета или 0.
-import { W, HT, HIDDEN } from './config.js';
+import { W, HIDDEN, DIM } from './config.js';
 
 export const emptyRow = () => new Array(W).fill(0);
-export const makeGrid = () => Array.from({ length: HT }, emptyRow);
+export const makeGrid = () => Array.from({ length: DIM.HT }, emptyRow);
 
 export function collides(grid, cells, px, py) {
   for (const [cx, cy] of cells) {
     const x = px + cx, y = py + cy;
-    if (x < 0 || x >= W || y >= HT) return true;
+    if (x < 0 || x >= W || y >= DIM.HT) return true;
     if (y >= 0 && grid[y][x]) return true;
   }
   return false;
@@ -16,7 +16,7 @@ export function collides(grid, cells, px, py) {
 export function merge(grid, cells, px, py, color) {
   for (const [cx, cy] of cells) {
     const x = px + cx, y = py + cy;
-    if (y >= 0 && y < HT && x >= 0 && x < W) grid[y][x] = color;
+    if (y >= 0 && y < DIM.HT && x >= 0 && x < W) grid[y][x] = color;
   }
 }
 
@@ -29,12 +29,12 @@ export function fullRows(grid) {
 export function removeRows(grid, rows) {
   const set = new Set(rows);
   const keep = grid.filter((_, i) => !set.has(i));
-  while (keep.length < HT) keep.unshift(emptyRow());
-  grid.splice(0, HT, ...keep);
+  while (keep.length < DIM.HT) keep.unshift(emptyRow());
+  grid.splice(0, DIM.HT, ...keep);
 }
 
 export function removeBottom(grid, n) {
-  grid.splice(HT - n, n);
+  grid.splice(DIM.HT - n, n);
   for (let i = 0; i < n; i++) grid.unshift(emptyRow());
 }
 
@@ -63,7 +63,7 @@ export function hiddenFilled(grid) {
 // Сколько видимых рядов сверху полностью свободны.
 export function freeRows(grid) {
   let n = 0;
-  for (let y = HIDDEN; y < HT; y++) {
+  for (let y = HIDDEN; y < DIM.HT; y++) {
     if (grid[y].some(v => v)) break;
     n++;
   }
@@ -75,9 +75,9 @@ export function freeRows(grid) {
 export function chunkGravity(grid) {
   let any = false;
   for (let guard = 0; guard < 400; guard++) {
-    const comp = Array.from({ length: HT }, () => new Array(W).fill(-1));
+    const comp = Array.from({ length: DIM.HT }, () => new Array(W).fill(-1));
     const comps = [];
-    for (let y = 0; y < HT; y++) for (let x = 0; x < W; x++) {
+    for (let y = 0; y < DIM.HT; y++) for (let x = 0; x < W; x++) {
       if (!grid[y][x] || comp[y][x] >= 0) continue;
       const id = comps.length, cells = [], stack = [[x, y]];
       comp[y][x] = id;
@@ -86,7 +86,7 @@ export function chunkGravity(grid) {
         cells.push([cx, cy]);
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const nx = cx + dx, ny = cy + dy;
-          if (nx < 0 || nx >= W || ny < 0 || ny >= HT) continue;
+          if (nx < 0 || nx >= W || ny < 0 || ny >= DIM.HT) continue;
           if (grid[ny][nx] && comp[ny][nx] < 0) { comp[ny][nx] = id; stack.push([nx, ny]); }
         }
       }
@@ -96,7 +96,7 @@ export function chunkGravity(grid) {
     let moved = false;
     for (const [id] of order) {
       const cells = comps[id];
-      const can = cells.every(([x, y]) => y + 1 < HT && (grid[y + 1][x] === 0 || comp[y + 1][x] === id));
+      const can = cells.every(([x, y]) => y + 1 < DIM.HT && (grid[y + 1][x] === 0 || comp[y + 1][x] === id));
       if (!can) continue;
       const colors = cells.map(([x, y]) => grid[y][x]);
       for (const [x, y] of cells) grid[y][x] = 0;

@@ -4,9 +4,9 @@ import { Renderer } from './render.js';
 import { initAudio, resumeAudio, setAudioSettings, setMusicMode, setMusicIntensity, sfx } from './audio.js';
 import { bindInput } from './input.js';
 import * as M from './meta.js';
-import { CAT_INFO, availableFor, newThreatFor } from './cataclysms.js';
-import { ICONS, dogSVG, dogSuitSVG, dogFrozenSVG, dogPortalSVG, dogStairsSVG } from './icons.js';
-import { FORCED_AD, DIFF, NITRO_DAILY, NITRO_AD, NITRO_AD_PER_DAY, NITRO_PACK, LOSS_RES_SHARE, LOSS_GRACE_STREAK, WHEEL, WHEEL_FREE, WHEEL_ADS, CAPSULE_PACK } from './config.js';
+import { CAT_INFO, availableFor, newThreatFor, nextThreatIn, UNLOCK, LAST_UNLOCK } from './cataclysms.js';
+import { ICONS, dogSVG, dogSuitSVG, dogFrozenSVG, dogPortalSVG, dogStairsSVG, dogDigSVG } from './icons.js';
+import { setRows, FORCED_AD, DIFF, NITRO_DAILY, NITRO_AD, NITRO_AD_PER_DAY, NITRO_PACK, LOSS_RES_SHARE, LOSS_GRACE_STREAK, WHEEL, WHEEL_FREE, WHEEL_ADS, CAPSULE_PACK } from './config.js';
 
 const $ = s => document.querySelector(s);
 const DEBUG = new URLSearchParams(location.search).has('debug');
@@ -132,7 +132,8 @@ function hud() {
   if (key === lastHud) return;
   lastHud = key;
   $('#score').textContent = g.score;
-  $('#lines').textContent = `${g.lines}/${g.target}`;
+  $('#lines').textContent = g.endless ? `${g.lines} м` : `${g.lines}/${g.target}`;
+  $('#linesLabel').textContent = g.endless ? 'Глубина' : 'Линии';
   $('#mult').classList.toggle('hidden', !g.multActive);
   renderer.drawNext(g.queue);
   const m = g.cat, bn = $('#banner');
@@ -163,6 +164,9 @@ function persistMeta() { M.saveMeta(meta); }
 
 function resetHud() {
   game = null;
+  setRows(10); // бункерный стакан
+  layout();
+  $('#linesLabel').textContent = 'Линии';
   document.body.classList.remove('tutorial', 'morphing', 'ready', 'playing');
   tip();
   lastHud = '';
@@ -186,6 +190,7 @@ function showMenu() {
   let notice;
   if (save.mission === 0) notice = `<div class="notice">Первая угроза — ${CAT_INFO.quake.name.toLowerCase()}. Перед каждым катаклизмом будет предупреждение. Бункер откроется после первой миссии.</div>`;
   else if (nt) notice = `<div class="notice new"><span class="ni">${ICONS[CAT_INFO[nt].icon]}</span><span><b>Новая угроза: ${CAT_INFO[nt].name}</b><br>${CAT_INFO[nt].hint}</span></div>`;
+  else if (nextThreatIn(save.mission)) notice = `<div class="notice"><span class="ni">${ICONS.help}</span><span>Новая угроза через ${nextThreatIn(save.mission)} ${plural(nextThreatIn(save.mission), 'миссию', 'миссии', 'миссий')}…</span></div>`;
   else notice = '';
   const done = ready >= 1;
   show(`
@@ -203,6 +208,7 @@ function showMenu() {
     <div class="diff">${Object.entries(DIFF).map(([k, d]) => `<button class="btn small ${save.diff === k ? 'on' : ''}" data-diff="${k}">${d.name}<small>очки ×${d.score}</small></button>`).join('')}</div>
     ${save.diff === 'hard' && save.hardOnly && !done ? '<div class="muted">Пройди весь бункер на «Сложно» — получишь кое-что латунное.</div>' : ''}
     <button class="btn big" id="bPlay">Миссия ${save.mission + 1}</button>
+    ${digUnlocked() ? `<button class="btn dig" id="bDig">Бесконечное рытьё<small>${save.digBest ? 'рекорд ' + save.digBest + ' м' : 'насколько глубоко ты закопаешься?'}</small></button>` : ''}
     <button class="btn" id="bBunker" ${save.mission === 0 ? 'disabled' : ''}>${save.mission === 0 ? 'Бункер — после первой миссии' : 'Строить бункер'}</button>
     <div class="row eq">
       <button class="btn small icon-label" id="bWheel">${ICONS.wheel}<span>Колесо${wheelState().free > 0 ? ' <i class="dot"></i>' : ''}<small>${wheelState().free > 0 ? 'бесплатная прокрутка!' : wheelState().ads > 0 ? 'ещё ' + wheelState().ads + ' за рекламу' : 'завтра снова'}</small></span></button>
@@ -212,6 +218,7 @@ function showMenu() {
     ${save.best ? `<div class="muted">Рекорд: ${save.best}</div>` : ''}
   `, () => {
     on('#bPlay', showReady);
+    on('#bDig', showDigReady);
     overlay.querySelectorAll('[data-diff]').forEach(b => b.addEventListener('click', () => { save.diff = b.dataset.diff; persist(); showMenu(); }));
     on('#bBunker', showBunker);
     on('#bWheel', () => showWheel(showMenu));
@@ -368,6 +375,87 @@ function showShop(back) {
   });
 }
 
+// ---------- Бесконечное рытьё ----------
+function plural(n, one, few, many) {
+  const m10 = n % 10, m100 = n % 100;
+  return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many;
+}
+
+// Открывается, когда все угрозы акта I уже встречались.
+function digUnlocked() {
+  const seen = new Set([...(save.mission > 0 ? availableFor(save.mission - 1) : []), ...(save.met || [])]);
+  return UNLOCK.every(k => seen.has(k));
+}
+
+function showDigReady() {
+  hide();
+  resetHud();
+  setRows(12);
+  layout();
+  document.body.classList.add('ready');
+  $('#linesLabel').textContent = 'Глубина';
+  $('#lines').textContent = '0 м';
+  const top = meta.digTop.slice(0, 3).map((t, i) => `${i + 1}. ${t.depth} м`).join(' · ');
+  const el = $('#ready');
+  el.innerHTML = `
+    <div class="ready-card">
+      <b>Бесконечное рытьё</b> · ${DIFF[save.diff].name}${save.digBest ? ` · твой рекорд ${save.digBest} м` : ''}
+      <small>Все угрозы акта, стакан на 2 ряда выше. Капсулы времени не работают — запасайся азотом.${top ? ' Лучшие: ' + top + '.' : ''}</small>
+    </div>
+    <button class="btn big start" id="bStart">Копать!</button>
+    <button class="btn small" id="bReadyBack">Назад в меню</button>`;
+  el.classList.remove('hidden');
+  renderStock();
+  el.querySelector('#bStart').addEventListener('click', () => { sfx('click'); startDig(); });
+  el.querySelector('#bReadyBack').addEventListener('click', () => { sfx('click'); showMenu(); });
+}
+
+function startDig() {
+  initAudio();
+  resumeAudio();
+  hide();
+  resetHud();
+  setRows(12);
+  layout();
+  setMusicMode('game');
+  document.body.classList.add('playing');
+  renderStock();
+  game = new Game({ mission: LAST_UNLOCK, endless: true, modules: { ...save.modules, ...(save.damaged ? { [save.damaged]: 0 } : {}) }, diff: save.diff, sfx: gameSfx, onEnd: r => setTimeout(() => showResult(r), 700), onEvent: gameEvent });
+  if (DEBUG) window.__game = game;
+  coach('dig');
+}
+
+function showDigResult(r) {
+  const depth = r.lines;
+  const record = depth > (save.digBest || 0);
+  save.digBest = Math.max(save.digBest || 0, depth);
+  save.digTotal = (save.digTotal || 0) + depth;
+  if (r.score > save.best) save.best = r.score;
+  save.damaged = null; // поломка была на одно погружение
+  persist();
+  meta.digTop = [...meta.digTop, { depth, score: r.score, slot: meta.current, date: todayStr() }]
+    .sort((a, b) => b.depth - a.depth || b.score - a.score).slice(0, 10);
+  persistMeta();
+  const place = meta.digTop.findIndex(t => t.depth === depth && t.score === r.score) + 1;
+  const reward = Math.floor(r.raw / 10);
+  const board = meta.digTop.map((t, i) => `<li class="${i + 1 === place ? 'me' : ''}"><b>${t.depth} м</b><span>${t.score} очков · игра ${t.slot}</span></li>`).join('');
+  show(`
+    <h2>${record ? 'Новый рекорд глубины!' : 'Засыпало!'}</h2>
+    <div class="score-big">${depth} м</div>
+    <div class="muted">${r.score} очков · всего выкопано ${save.digTotal} м</div>
+    <ol class="leader">${board}</ol>
+    <div class="muted">Таблица рекордов пока только на этом устройстве.</div>
+    <div class="row eq">
+      <button class="btn" id="bTake">Забрать<br><b>+${reward}</b></button>
+      <button class="btn ad" id="bX2">Реклама ×2<br><b>+${reward * 2}</b></button>
+    </div>
+  `, () => {
+    const take = amount => { save.res += amount; persist(); afterMission(() => { showMenu(); checkAch(); }); };
+    on('#bTake', () => take(reward));
+    on('#bX2', () => showAd(() => take(reward * 2)));
+  });
+}
+
 // ---------- Последствия проигрыша ----------
 // Считаем заранее, чтобы показать на экране проигрыша до выбора «капсула / забрать».
 function planLossPenalty(diffKey) {
@@ -406,6 +494,12 @@ const ACHS = [
     desc: 'Бункер пройден на всех трёх сложностях — в разных играх, каждая целиком на своей.',
     steps: () => Object.keys(DIFF).map(k => [DIFF[k].name, !!meta.completedOn[k]]),
     done: () => Object.keys(DIFF).every(k => meta.completedOn[k]) },
+  { id: 'six_feet', name: 'Six Feet Under', art: () => dogDigSVG('1,8 м'), desc: 'Закопался в бесконечном рытье на два метра.',
+    hint: () => 'Открой бесконечное рытьё и выкопай 2 м.', done: s => (s.digBest || 0) >= 2 },
+  { id: 'deeper', name: 'Deeper Underground', art: () => dogDigSVG('106 м'), desc: 'За одно погружение — 106 м, глубже самой глубокой станции метро.',
+    goal: 106, count: s => s.digBest || 0, done: s => (s.digBest || 0) >= 106 },
+  { id: 'kola', name: 'Кольская сверхглубокая', art: () => dogDigSVG('12 262 м', 1), desc: 'Всего выкопано 12 262 м — как самая глубокая скважина на Земле.',
+    goal: 12262, count: s => s.digTotal || 0, done: s => (s.digTotal || 0) >= 12262 },
   { id: 'hell_freezes', name: 'Hell Freezes Over', art: () => dogFrozenSVG, desc: 'Использовано 100 капсул жидкого азота.',
     goal: 100, count: s => s.nitroUsed || 0, done: s => (s.nitroUsed || 0) >= 100 },
   { id: 'ill_be_back', name: "I'll be back", art: () => dogPortalSVG, desc: 'Использовано 100 капсул времени.',
@@ -664,6 +758,7 @@ const COACH = {
   garbage: { icon: 'garbage', title: 'Выброс снизу', text: 'Снизу поднимутся мусорные ряды с одной дыркой — её и нужно заткнуть. Защита — «Дренаж и затворы».' },
   anomaly: { icon: 'anomaly', title: 'Гравитационная аномалия', text: 'Фигуры вылетают как попало и иногда перестраиваются на лету. Пока фигура дрожит, она не падает и не прилипает. Защита — «Гравитационный якорь».' },
   x2: { title: 'Очки ×2', text: 'Катаклизм позади! Ещё 4 секунды линии дают двойные очки — самое время собрать пару.' },
+  dig: { title: 'Бесконечное рытьё', text: 'Целей нет — копаем, пока не засыплет. Каждая линия — метр глубины, каждые 10 метров угрозы злее. Работают все угрозы акта, стакан выше на два ряда. Капсулы времени тут не помогут, а вот азот — ещё как.' },
   boost: { title: 'Тревога', text: 'Ты давно не собирал линий — тревога перевалила за отметку. Катаклизмы стали чаще и злее, фигуры быстрее. Любая линия её снижает.' },
 };
 
@@ -689,6 +784,7 @@ function gameEvent(type, id) {
 }
 
 function showResult(r) {
+  if (r.endless) return showDigResult(r);
   if (r.tutorial) {
     const first = !save.tutorialRewarded;
     show(`

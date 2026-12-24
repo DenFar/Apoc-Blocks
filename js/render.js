@@ -1,5 +1,5 @@
 // Мультяшная отрисовка стакана на canvas.
-import { W, H, HIDDEN, HT, COLORS, GARBAGE, METEOR } from './config.js';
+import { W, HIDDEN, COLORS, GARBAGE, METEOR, DIM } from './config.js';
 import { SHAPES } from './pieces.js';
 import { CAT_INFO } from './cataclysms.js';
 
@@ -78,10 +78,10 @@ export class Renderer {
 
   resize(availW, availH) {
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
-    this.s = Math.max(12, Math.floor(Math.min(availW / (W + 0.8), availH / (H + 0.8))));
+    this.s = Math.max(12, Math.floor(Math.min(availW / (W + 0.8), availH / (DIM.H + 0.8))));
     this.f = Math.round(this.s * 0.4);
     this.cw = W * this.s + 2 * this.f;
-    this.ch = H * this.s + 2 * this.f;
+    this.ch = DIM.H * this.s + 2 * this.f;
     Object.assign(this.c.style, { width: this.cw + 'px', height: this.ch + 'px' });
     this.c.width = Math.round(this.cw * dpr);
     this.c.height = Math.round(this.ch * dpr);
@@ -131,7 +131,7 @@ export class Renderer {
 
   drawMagma(t, rows, fx, fy) {
     const { ctx, s } = this;
-    const fw = W * s, bottom = fy + H * s, top = bottom - rows * s;
+    const fw = W * s, bottom = fy + DIM.H * s, top = bottom - rows * s;
     const wave = x => top + Math.sin(x / (s * 0.6) + t * 3) * s * 0.1 + Math.sin(x / (s * 0.27) - t * 5) * s * 0.04;
     ctx.save();
     ctx.beginPath();
@@ -183,7 +183,7 @@ export class Renderer {
       ctx.translate((Math.random() * 2 - 1) * a, (Math.random() * 2 - 1) * a * 0.6);
     }
     this.drawFrame(t, m);
-    const fx = f, fy = f, fw = W * s, fh = H * s;
+    const fx = f, fy = f, fw = W * s, fh = DIM.H * s;
     const py = y => fy + (y - HIDDEN) * s;
 
     ctx.save();
@@ -195,7 +195,7 @@ export class Renderer {
     ctx.fillStyle = bg;
     ctx.fillRect(fx, fy, fw, fh);
     ctx.fillStyle = 'rgba(255,255,255,0.07)';
-    for (let y = 1; y < H; y++) for (let x = 1; x < W; x++) {
+    for (let y = 1; y < DIM.H; y++) for (let x = 1; x < W; x++) {
       ctx.beginPath(); ctx.arc(fx + x * s, fy + y * s, Math.max(1, s * 0.04), 0, Math.PI * 2); ctx.fill();
     }
 
@@ -208,7 +208,7 @@ export class Renderer {
     // Стакан
     const clr = g.state === 'clearing' ? new Set(g.clearRows) : null;
     const flashOn = Math.floor(t * 20) % 2 === 0;
-    for (let y = HIDDEN; y < HT; y++) for (let x = 0; x < W; x++) {
+    for (let y = HIDDEN; y < DIM.HT; y++) for (let x = 0; x < W; x++) {
       const v = g.grid[y][x];
       if (!v) continue;
       if (clr && clr.has(y)) {
@@ -343,7 +343,7 @@ export class Renderer {
     ctx.clearRect(0, 0, this.cw, this.ch);
     this.drawFrame(t, null);
     const { f, s } = this;
-    rr(ctx, f, f, W * s, H * s, s * 0.18);
+    rr(ctx, f, f, W * s, DIM.H * s, s * 0.18);
     ctx.fillStyle = '#23263a';
     ctx.fill();
   }

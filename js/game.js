@@ -1,5 +1,5 @@
 // Одна партия (миссия): стакан, падающая фигура, очки, катаклизмы.
-import { W, H, HIDDEN, HT, DIFF, NITRO_SEC, NITRO_SLOW } from './config.js';
+import { W, HIDDEN, DIFF, NITRO_SEC, NITRO_SLOW, DIM } from './config.js';
 import * as B from './board.js';
 import { SHAPES, rotateCW, bounds, normalize, Randomizer } from './pieces.js';
 import { CataclysmManager } from './cataclysms.js';
@@ -11,8 +11,10 @@ const LINE_POINTS = [0, 100, 300, 600, 1000, 1500];
 const RELIEF = 0.25, RELIEF_X2 = 0.12; // сколько снимает одна линия (обычная / под ×2)
 
 export class Game {
-  constructor({ mission = 0, modules = {}, sfx = () => {}, onEnd = () => {}, onEvent = () => {}, tutorial = false, diff = 'normal' } = {}) {
+  constructor({ mission = 0, modules = {}, sfx = () => {}, onEnd = () => {}, onEvent = () => {}, tutorial = false, diff = 'normal', endless = false } = {}) {
     this.mission = mission;
+    this.endless = endless;   // бесконечное рытьё: цели нет, глубина = линии, сложность растёт с глубиной
+    this.baseMission = mission;
     this.onEvent = onEvent;
     this.diff = DIFF[diff] ? diff : 'normal';
     this.d = DIFF[this.diff];
@@ -28,7 +30,7 @@ export class Game {
     this.queue = [this.newItem(), this.newItem(), this.newItem()];
     this.score = 0;
     this.lines = 0;
-    this.target = tutorial ? 2 : Math.min(24, 10 + 2 * mission);
+    this.target = tutorial ? 2 : endless ? Infinity : Math.min(24, 10 + 2 * mission);
     this.state = 'play';
     this.time = 0;
     this.fallTimer = 0;
@@ -241,6 +243,7 @@ export class Game {
     this.clearRows = null;
     this.state = 'play';
     this.tut?.event('line', n);
+    if (this.endless) this.mission = this.baseMission + Math.floor(this.lines / 10); // каждые 10 м глубже — злее
     if (!this.tut && this.lines >= this.target) return this.win();
     if (this.spawnAfterClear) {
       if (B.hiddenFilled(this.grid)) return this.gameOver();
@@ -263,7 +266,7 @@ export class Game {
     if (this.tut) { // в обучении проиграть нельзя
       for (const row of this.grid) row.fill(0);
       this.state = 'play';
-      this.addText(W / 2, HIDDEN + H / 2, 'Не страшно, ещё раз!', '#7fdcff');
+      this.addText(W / 2, HIDDEN + DIM.H / 2, 'Не страшно, ещё раз!', '#7fdcff');
       this.piece = null;
       this.spawn();
       return;
@@ -271,7 +274,7 @@ export class Game {
     this.state = 'over';
     this.sfx('over');
     this.shake = 0.6;
-    this.onEnd({ win: false, score: this.score, raw: this.raw, lines: this.lines, diff: this.diff });
+    this.onEnd({ win: false, score: this.score, raw: this.raw, lines: this.lines, diff: this.diff, endless: this.endless });
   }
 
   // Капсула времени: пустой стакан, очки и линии сохраняются.
@@ -283,7 +286,7 @@ export class Game {
     this.state = 'play';
     this.piece = null;
     this.spawn();
-    this.addText(W / 2, HIDDEN + H / 2, 'Время отмотано!', '#7fdcff');
+    this.addText(W / 2, HIDDEN + DIM.H / 2, 'Время отмотано!', '#7fdcff');
   }
 
   // Если катаклизм загнал клетки стакана внутрь падающей фигуры — фигура их раздавливает.
@@ -292,7 +295,7 @@ export class Game {
     if (!p) return;
     for (const [cx, cy] of p.cells) {
       const x = p.x + cx, y = p.y + cy;
-      if (y >= 0 && y < HT && this.grid[y][x]) {
+      if (y >= 0 && y < DIM.HT && this.grid[y][x]) {
         this.burst(x + 0.5, y + 0.5, this.grid[y][x], 4);
         this.grid[y][x] = 0;
       }
@@ -304,7 +307,7 @@ export class Game {
     const p = this.piece;
     const abs = p.cells.map(([cx, cy]) => [p.x + cx, p.y + cy]);
     const key = c => c[0] + ',' + c[1];
-    const free = ([x, y]) => x >= 0 && x < W && y < HT && (y < 0 || !this.grid[y][x]);
+    const free = ([x, y]) => x >= 0 && x < W && y < DIM.HT && (y < 0 || !this.grid[y][x]);
     const connected = cells => {
       const set = new Set(cells.map(key)), seen = new Set([key(cells[0])]), st = [cells[0]];
       while (st.length) {

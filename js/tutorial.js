@@ -1,5 +1,5 @@
 // Обучение: короткая миссия по шагам. Проиграть нельзя, катаклизм один и показательный.
-import { W, HT } from './config.js';
+import { W, DIM } from './config.js';
 
 function clearGrid(g) { for (const row of g.grid) row.fill(0); }
 
@@ -21,20 +21,20 @@ const STEPS = [
   { id: 'drop', need: 1, text: 'Ускорь падение: держи ▼ или тяни пальцем вниз. ⤓ или резкий свайп — сбросить сразу.' },
   {
     id: 'line', need: 1, text: 'Заполни ряд целиком — он исчезнет. Положи фигуру в дырку.',
-    setup(g) { clearGrid(g); presetRow(g, HT - 1); giveDomino(g); },
+    setup(g) { clearGrid(g); presetRow(g, DIM.HT - 1); giveDomino(g); },
   },
   {
     id: 'quake', text: 'Перед катаклизмом мигает рамка и идёт отсчёт — успей подготовиться.',
     setup(g) {
       clearGrid(g);
-      for (let x = 0; x < W; x++) if (x % 3) g.grid[HT - 1][x] = 1 + (x % 7);
-      for (let x = 2; x < 8; x++) if (x % 2) g.grid[HT - 2][x] = 4;
+      for (let x = 0; x < W; x++) if (x % 3) g.grid[DIM.HT - 1][x] = 1 + (x % 7);
+      for (let x = 2; x < 8; x++) if (x % 2) g.grid[DIM.HT - 2][x] = 4;
       g.cat.force('quake');
     },
   },
   {
     id: 'line', need: 1, text: 'После катаклизма линии дают ×2. Собери линию, пока горит ×2!',
-    setup(g) { clearGrid(g); presetRow(g, HT - 1, 3); g.multUntil = g.time + 20; giveDomino(g); },
+    setup(g) { clearGrid(g); presetRow(g, DIM.HT - 1, 3); g.multUntil = g.time + 20; giveDomino(g); },
   },
 ];
 

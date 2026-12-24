@@ -1,6 +1,6 @@
 // Катаклизмы акта I. У каждого: предупреждение (warn, сек) → активная фаза.
 // Во время активной фазы и 4 секунды после неё очки за линии удваиваются.
-import { W, H, HIDDEN, HT, GARBAGE, METEOR } from './config.js';
+import { W, HIDDEN, GARBAGE, METEOR, DIM } from './config.js';
 import * as B from './board.js';
 
 export const CAT_INFO = {
@@ -14,10 +14,14 @@ export const CAT_INFO = {
 
 // Миссия 1: землетрясение и радиация, дальше по одной новой угрозе за миссию.
 // С какой миссии (индекс с нуля) встречается угроза. Новая — раз в две миссии, чтобы успевать строить защиту.
-export const UNLOCK_AT = { quake: 0, radiation: 2, meteors: 4, magma: 6, garbage: 8, anomaly: 10 };
+export const UNLOCK_AT = { quake: 0, radiation: 5, meteors: 10, magma: 15, garbage: 20, anomaly: 25 };
 export const UNLOCK = Object.keys(UNLOCK_AT);
 export const availableFor = m => UNLOCK.filter(k => UNLOCK_AT[k] <= m);
 export const newThreatFor = m => (m > 0 && UNLOCK.find(k => UNLOCK_AT[k] === m)) || null;
+// Через сколько миссий следующая новая угроза (null — все уже известны).
+export const nextThreatIn = m => { const n = UNLOCK.map(k => UNLOCK_AT[k]).filter(i => i > m); return n.length ? Math.min(...n) - m : null; };
+// Миссия, с которой видны все угрозы акта (для бесконечного режима).
+export const LAST_UNLOCK = Math.max(...Object.values(UNLOCK_AT));
 
 const rint = n => Math.floor(Math.random() * n);
 const pick = a => a[rint(a.length)];
@@ -25,7 +29,7 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rint(i 
 
 function quakeShift(g, nrows) {
   const cand = [];
-  for (let y = HIDDEN; y < HT; y++) if (g.grid[y].some(v => v)) cand.push(y);
+  for (let y = HIDDEN; y < DIM.HT; y++) if (g.grid[y].some(v => v)) cand.push(y);
   for (const r of shuffle(cand).slice(0, nrows)) {
     const dir = Math.random() < 0.5 ? -1 : 1;
     const edge = dir < 0 ? 0 : W - 1;
@@ -49,10 +53,10 @@ function zap(g, d) {
   }
   const collect = from => {
     const out = [];
-    for (let y = from; y < HT; y++) for (let x = 0; x < W; x++) if (g.grid[y][x]) out.push([x, y]);
+    for (let y = from; y < DIM.HT; y++) for (let x = 0; x < W; x++) if (g.grid[y][x]) out.push([x, y]);
     return out;
   };
-  let cells = collect(HIDDEN + Math.floor(H / 2)); // по задумке бьёт по нижней части
+  let cells = collect(HIDDEN + Math.floor(DIM.H / 2)); // по задумке бьёт по нижней части
   if (!cells.length) cells = collect(HIDDEN);
   if (!cells.length) return;
   const [x, y] = pick(cells);
@@ -80,7 +84,7 @@ function landMeteor(g, mt) {
   const cells = mt.cells.map(([cx, cy]) => [mt.x + cx, mt.y + cy]).sort((a, b) => b[1] - a[1]);
   for (let [x, y] of cells) {
     if (y < 0) continue;
-    while (y + 1 < HT && !g.grid[y + 1][x] && !pieceAt(g, x, y + 1)) y++;
+    while (y + 1 < DIM.HT && !g.grid[y + 1][x] && !pieceAt(g, x, y + 1)) y++;
     if (y < HIDDEN || g.grid[y][x]) continue; // сгорел в атмосфере — над стаканом не копим
     g.grid[y][x] = METEOR;
     g.burst(x + 0.5, y + 0.5, '#ff8a3d', 6);
@@ -176,12 +180,12 @@ const DEFS = {
         m.magma = d.rows * Math.min(1, d.t / 1.5);
         if (Math.random() < 2.5 * dt) g.sfx('bubble');
         if (d.t >= 1.5 + d.hold) {
-          for (let y = HT - d.rows; y < HT; y++) for (let x = 0; x < W; x++) {
+          for (let y = DIM.HT - d.rows; y < DIM.HT; y++) for (let x = 0; x < W; x++) {
             if (g.grid[y][x]) g.burst(x + 0.5, y + 0.5, '#ffb02e', 3);
           }
           B.removeBottom(g.grid, d.rows);
           g.sfx('burn');
-          g.addText(W / 2, HT - d.rows - 0.5, 'Сгорело рядов: ' + d.rows, '#ff9a5c');
+          g.addText(W / 2, DIM.HT - d.rows - 0.5, 'Сгорело рядов: ' + d.rows, '#ff9a5c');
           g.shake = Math.max(g.shake, 0.4);
           d.burnT = d.t;
         }
@@ -278,7 +282,7 @@ export class CataclysmManager {
     this.reset();
     this.base = g.d.first + (g.mission === 0 ? 4 : 0); // первый катаклизм — зависит от сложности; в первой миссии чуть позже
     // Новая угроза этой миссии встретится минимум дважды подряд, чтобы игрок успел её понять.
-    this.introId = g.isTutorial ? null : UNLOCK.find(k => UNLOCK_AT[k] === g.mission) || null;
+    this.introId = g.isTutorial || g.endless ? null : UNLOCK.find(k => UNLOCK_AT[k] === g.mission) || null;
     this.introLeft = this.introId ? 2 : 0;
   }
 
