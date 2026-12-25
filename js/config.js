@@ -31,6 +31,11 @@ export const LOSS_GRACE_STREAK = 3; // каждый такой по счёту �
 // Капсула жидкого азота: на сколько секунд и во сколько раз медленнее падение.
 export const NITRO_SEC = 30;
 export const NITRO_SLOW = 1.6;
+// В рытье капсулы подряд слабеют: 30, 25, 20, 15, 10, 5, 5… с. Пока азот не действует,
+// каждые NITRO_RECOVER_ROWS рядов снимают один шаг штрафа.
+export const NITRO_FADE_STEP = 5;
+export const NITRO_MIN_SEC = 5;
+export const NITRO_RECOVER_ROWS = 5;
 export const NITRO_DAILY = 2;      // бесплатно раз в сутки
 export const NITRO_AD = 3;         // за один рекламный ролик
 export const NITRO_AD_PER_DAY = 2; // роликов в сутки

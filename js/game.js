@@ -1,5 +1,5 @@
 // Одна партия (миссия): стакан, падающая фигура, очки, катаклизмы.
-import { W, HIDDEN, DIFF, NITRO_SEC, NITRO_SLOW, DIM } from './config.js';
+import { W, HIDDEN, DIM, DIFF, NITRO_SEC, NITRO_SLOW, NITRO_FADE_STEP, NITRO_MIN_SEC, NITRO_RECOVER_ROWS } from './config.js';
 import * as B from './board.js';
 import { SHAPES, rotateCW, bounds, normalize, Randomizer } from './pieces.js';
 import { CataclysmManager } from './cataclysms.js';
@@ -22,6 +22,8 @@ export class Game {
     this.d = DIFF[this.diff];
     this.raw = 0; // очки без множителя сложности — из них считаются ресурсы
     this.nitro = 0; // секунд азота осталось
+    this.nitroFatigue = 0; // рытьё: сколько капсул подряд (каждая следующая слабее)
+    this.nitroRows = 0;    // рядов, собранных без азота, — для восстановления
     this.isTutorial = tutorial;
     this.mods = modules;
     this.sfx = sfx;
@@ -77,11 +79,19 @@ export class Game {
     this.addText(W / 2, HIDDEN + 3, 'Передышка', '#8ff0a4');
   }
 
+  // Сколько секунд даст следующая капсула (в рытье — с учётом усталости от цепочки).
+  get nextNitroSec() {
+    if (!this.endless) return NITRO_SEC;
+    return Math.max(NITRO_MIN_SEC, NITRO_SEC - NITRO_FADE_STEP * this.nitroFatigue);
+  }
+
   useNitro() {
     if (this.state !== 'play' && this.state !== 'clearing') return false;
-    this.nitro += NITRO_SEC;
+    const sec = this.nextNitroSec;
+    this.nitro += sec;
+    if (this.endless) { this.nitroFatigue = Math.min((NITRO_SEC - NITRO_MIN_SEC) / NITRO_FADE_STEP, this.nitroFatigue + 1); this.nitroRows = 0; }
     this.sfx('nitro');
-    this.addText(W / 2, HIDDEN + 2, 'Азот! Падение медленнее', '#9fe8ff');
+    this.addText(W / 2, DIM.HT - DIM.H + 2, this.endless ? `Азот +${sec} с` : 'Азот! Падение медленнее', '#9fe8ff');
     return true;
   }
 
@@ -247,6 +257,10 @@ export class Game {
     this.clearRows = null;
     this.state = 'play';
     this.tut?.event('line', n);
+    if (this.endless && this.nitro <= 0 && this.nitroFatigue > 0) {
+      this.nitroRows += n;
+      while (this.nitroRows >= NITRO_RECOVER_ROWS && this.nitroFatigue > 0) { this.nitroFatigue--; this.nitroRows -= NITRO_RECOVER_ROWS; }
+    }
     if (this.endless) this.mission = this.baseMission + Math.floor(this.lines / 10); // каждые 10 м глубже — злее
     if (!this.tut && this.lines >= this.target) return this.win();
     if (this.spawnAfterClear) {
