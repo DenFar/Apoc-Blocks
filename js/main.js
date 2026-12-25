@@ -4,7 +4,7 @@ import { Renderer } from './render.js';
 import { initAudio, resumeAudio, setAudioSettings, setMusicMode, setMusicIntensity, sfx } from './audio.js';
 import { bindInput } from './input.js';
 import * as M from './meta.js';
-import { CAT_INFO, availableFor, newThreatFor, nextThreatIn, UNLOCK, LAST_UNLOCK } from './cataclysms.js';
+import { CAT_INFO, availableFor, newThreatFor, nextThreatIn, UNLOCK } from './cataclysms.js';
 import { ICONS, dogSVG, dogSuitSVG, dogFrozenSVG, dogPortalSVG, dogStairsSVG, dogDigSVG } from './icons.js';
 import { setRows, FORCED_AD, DIFF, NITRO_DAILY, NITRO_AD, NITRO_AD_PER_DAY, NITRO_PACK, LOSS_RES_SHARE, LOSS_GRACE_STREAK, WHEEL, WHEEL_FREE, WHEEL_ADS, CAPSULE_PACK } from './config.js';
 
@@ -382,10 +382,12 @@ function plural(n, one, few, many) {
 }
 
 // Открывается, когда все угрозы акта I уже встречались.
-function digUnlocked() {
+const DIG_FROM = 5; // рытьё открывается после 5 пройденных миссий
+function knownThreats() {
   const seen = new Set([...(save.mission > 0 ? availableFor(save.mission - 1) : []), ...(save.met || [])]);
-  return UNLOCK.every(k => seen.has(k));
+  return UNLOCK.filter(k => seen.has(k));
 }
+function digUnlocked() { return save.mission >= DIG_FROM; }
 
 function showDigReady() {
   hide();
@@ -400,8 +402,9 @@ function showDigReady() {
   el.innerHTML = `
     <div class="ready-card">
       <b>Бесконечное рытьё</b> · ${DIFF[save.diff].name}${save.digBest ? ` · твой рекорд ${save.digBest} м` : ''}
-      <small>Все угрозы акта, стакан на 2 ряда выше. Капсулы времени не работают — запасайся азотом.${top ? ' Лучшие: ' + top + '.' : ''}</small>
+      <small>Угрозы: ${knownThreats().map(k => CAT_INFO[k].name.toLowerCase()).join(', ')} — новые добавятся по мере прохождения акта. Стакан на 2 ряда выше. Капсулы времени не работают — запасайся азотом.${top ? ' Лучшие: ' + top + '.' : ''}</small>
     </div>
+    <div class="ready-card shaft"><b>Шахта бункера: ${save.digTotal || 0} м</b><div class="bar"><i style="width:${Math.min(100, (save.digTotal || 0) / 122.62)}%"></i></div><small>До Кольской сверхглубокой — ${Math.max(0, 12262 - (save.digTotal || 0))} м. Каждое погружение углубляет шахту.</small></div>
     <button class="btn big start" id="bStart">Копать!</button>
     <button class="btn small" id="bReadyBack">Назад в меню</button>`;
   el.classList.remove('hidden');
@@ -420,7 +423,7 @@ function startDig() {
   setMusicMode('game');
   document.body.classList.add('playing');
   renderStock();
-  game = new Game({ mission: LAST_UNLOCK, endless: true, modules: { ...save.modules, ...(save.damaged ? { [save.damaged]: 0 } : {}) }, diff: save.diff, sfx: gameSfx, onEnd: r => setTimeout(() => showResult(r), 700), onEvent: gameEvent });
+  game = new Game({ mission: save.mission, endless: true, threats: knownThreats(), modules: { ...save.modules, ...(save.damaged ? { [save.damaged]: 0 } : {}) }, diff: save.diff, sfx: gameSfx, onEnd: r => setTimeout(() => showResult(r), 700), onEvent: gameEvent });
   if (DEBUG) window.__game = game;
   coach('dig');
 }
@@ -442,7 +445,7 @@ function showDigResult(r) {
   show(`
     <h2>${record ? 'Новый рекорд глубины!' : 'Засыпало!'}</h2>
     <div class="score-big">${depth} м</div>
-    <div class="muted">${r.score} очков · всего выкопано ${save.digTotal} м</div>
+    <div class="muted">${r.score} очков · шахта бункера: ${save.digTotal} м</div>
     <ol class="leader">${board}</ol>
     <div class="muted">Таблица рекордов пока только на этом устройстве.</div>
     <div class="row eq">
@@ -758,7 +761,7 @@ const COACH = {
   garbage: { icon: 'garbage', title: 'Выброс снизу', text: 'Снизу поднимутся мусорные ряды с одной дыркой — её и нужно заткнуть. Защита — «Дренаж и затворы».' },
   anomaly: { icon: 'anomaly', title: 'Гравитационная аномалия', text: 'Фигуры вылетают как попало и иногда перестраиваются на лету. Пока фигура дрожит, она не падает и не прилипает. Защита — «Гравитационный якорь».' },
   x2: { title: 'Очки ×2', text: 'Катаклизм позади! Ещё 4 секунды линии дают двойные очки — самое время собрать пару.' },
-  dig: { title: 'Бесконечное рытьё', text: 'Целей нет — копаем, пока не засыплет. Каждая линия — метр глубины, каждые 10 метров угрозы злее. Работают все угрозы акта, стакан выше на два ряда. Капсулы времени тут не помогут, а вот азот — ещё как.' },
+  dig: { title: 'Бесконечное рытьё', text: 'Целей нет — копаем, пока не засыплет. Каждая линия — метр глубины, каждые 10 метров угрозы злее. Работают все угрозы, которые ты уже встретил в акте, стакан выше на два ряда. Рекорд — за одно погружение, а вся выкопанная глубина копится в шахту бункера. Капсулы времени тут не помогут, а вот азот — ещё как.' },
   boost: { title: 'Тревога', text: 'Ты давно не собирал линий — тревога перевалила за отметку. Катаклизмы стали чаще и злее, фигуры быстрее. Любая линия её снижает.' },
 };
 

@@ -329,7 +329,7 @@ export class CataclysmManager {
     let id = forced;
     if (!id && this.introLeft > 0 && DEFS[this.introId].safe(free)) id = this.introId;
     if (!id) {
-      const safe = availableFor(this.g.mission).filter(k => DEFS[k].safe(free));
+      const safe = (this.g.threats || availableFor(this.g.mission)).filter(k => DEFS[k].safe(free));
       if (!safe.length) { this.wait = Math.max(0, this.threshold() - 3); return; } // стакан почти полон — не добиваем игрока
       const fresh = safe.filter(k => k !== this.last); // не повторяем подряд, если есть из чего выбрать
       id = pick(fresh.length ? fresh : safe);

@@ -11,8 +11,9 @@ const LINE_POINTS = [0, 100, 300, 600, 1000, 1500];
 const RELIEF = 0.25, RELIEF_X2 = 0.12; // сколько снимает одна линия (обычная / под ×2)
 
 export class Game {
-  constructor({ mission = 0, modules = {}, sfx = () => {}, onEnd = () => {}, onEvent = () => {}, tutorial = false, diff = 'normal', endless = false } = {}) {
+  constructor({ mission = 0, modules = {}, sfx = () => {}, onEnd = () => {}, onEvent = () => {}, tutorial = false, diff = 'normal', endless = false, threats = null } = {}) {
     this.mission = mission;
+    this.threats = threats; // если задан — только эти угрозы (рытьё: только уже встреченные)
     this.endless = endless;   // бесконечное рытьё: цели нет, глубина = линии, сложность растёт с глубиной
     this.baseMission = mission;
     this.onEvent = onEvent;
