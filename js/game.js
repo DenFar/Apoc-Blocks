@@ -11,9 +11,10 @@ const LINE_POINTS = [0, 100, 300, 600, 1000, 1500];
 const RELIEF = 0.25, RELIEF_X2 = 0.12; // сколько снимает одна линия (обычная / под ×2)
 
 export class Game {
-  constructor({ mission = 0, modules = {}, sfx = () => {}, onEnd = () => {}, onEvent = () => {}, tutorial = false, diff = 'normal', endless = false, threats = null } = {}) {
+  constructor({ mission = 0, modules = {}, sfx = () => {}, onEnd = () => {}, onEvent = () => {}, tutorial = false, diff = 'normal', endless = false, threats = null, digRate = 1 } = {}) {
     this.mission = mission;
     this.threats = threats; // если задан — только эти угрозы (рытьё: только уже встреченные)
+    this.digRate = digRate; // метров за ряд в рытье (бур мощнее, когда известно больше угроз)
     this.endless = endless;   // бесконечное рытьё: цели нет, глубина = линии, сложность растёт с глубиной
     this.baseMission = mission;
     this.onEvent = onEvent;
@@ -62,6 +63,8 @@ export class Game {
   lvl(id) { return this.mods[id] || 0; }
   get multActive() { return this.cat.phase === 'active' || this.time < this.multUntil; }
   freeRows() { return B.freeRows(this.grid); }
+
+  get depth() { return Math.round(this.lines * this.digRate * 10) / 10; }
 
   get boosted() { return this.pressure >= this.d.boostAt; }
 
@@ -275,7 +278,7 @@ export class Game {
     this.state = 'over';
     this.sfx('over');
     this.shake = 0.6;
-    this.onEnd({ win: false, score: this.score, raw: this.raw, lines: this.lines, diff: this.diff, endless: this.endless });
+    this.onEnd({ win: false, score: this.score, raw: this.raw, lines: this.lines, depth: this.depth, diff: this.diff, endless: this.endless });
   }
 
   // Капсула времени: пустой стакан, очки и линии сохраняются.

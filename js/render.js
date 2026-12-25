@@ -94,7 +94,41 @@ export class Renderer {
     this.nch = nch;
   }
 
+  // Деревянная крепь старой шахты: доски, балки с гвоздями, раскосы в углах.
+  drawMineFrame(t, m) {
+    const { ctx, cw, ch, s, f } = this;
+    rr(ctx, 0, 0, cw, ch, s * 0.25);
+    const gr = ctx.createLinearGradient(0, 0, cw, 0);
+    gr.addColorStop(0, '#8a5a2b');
+    gr.addColorStop(0.5, '#a06a36');
+    gr.addColorStop(1, '#7a4e24');
+    ctx.fillStyle = gr;
+    ctx.fill();
+    let stroke = INK;
+    if (m && m.phase === 'warn' && Math.floor(t * 6) % 2 === 0) stroke = CAT_INFO[m.curId].color;
+    ctx.lineWidth = Math.max(2, s * 0.12);
+    ctx.strokeStyle = stroke;
+    ctx.stroke();
+    ctx.save();
+    ctx.strokeStyle = 'rgba(40,22,8,0.45)';
+    ctx.lineWidth = Math.max(1, s * 0.04);
+    // Волокна досок на стойках
+    for (const x0 of [0, cw - f]) for (let i = 1; i < 3; i++) {
+      ctx.beginPath(); ctx.moveTo(x0 + f * i / 3, f); ctx.lineTo(x0 + f * i / 3, ch - f); ctx.stroke();
+    }
+    // Верхняя и нижняя балки — темнее, с гвоздями
+    for (const by of [0, ch - f]) {
+      ctx.fillStyle = '#5e3a1a';
+      ctx.fillRect(s * 0.15, by + s * 0.06, cw - s * 0.3, f - s * 0.12);
+      ctx.beginPath(); ctx.moveTo(s * 0.15, by + f / 2); ctx.lineTo(cw - s * 0.15, by + f / 2); ctx.stroke();
+      ctx.fillStyle = '#c9c2b4';
+      for (let x = f * 0.6; x < cw; x += s * 1.6) { ctx.beginPath(); ctx.arc(x, by + f / 2, s * 0.06, 0, Math.PI * 2); ctx.fill(); }
+    }
+    ctx.restore();
+  }
+
   drawFrame(t, m) {
+    if (this.skin === 'mine') return this.drawMineFrame(t, m);
     const { ctx, cw, ch, s, f } = this;
     rr(ctx, 0, 0, cw, ch, s * 0.35);
     const gr = ctx.createLinearGradient(0, 0, 0, ch);
@@ -189,12 +223,14 @@ export class Renderer {
     ctx.save();
     rr(ctx, fx, fy, fw, fh, s * 0.18);
     ctx.clip();
+    const mine = this.skin === 'mine';
     const bg = ctx.createLinearGradient(0, fy, 0, fy + fh);
-    bg.addColorStop(0, '#2d3149');
-    bg.addColorStop(1, '#1c1f31');
+    bg.addColorStop(0, mine ? '#3b2a1c' : '#2d3149');
+    bg.addColorStop(1, mine ? '#1f150d' : '#1c1f31');
     ctx.fillStyle = bg;
     ctx.fillRect(fx, fy, fw, fh);
-    ctx.fillStyle = 'rgba(255,255,255,0.07)';
+    if (mine) this.drawMineBack(t, fx, fy, fw, fh);
+    ctx.fillStyle = mine ? 'rgba(255,214,160,0.07)' : 'rgba(255,255,255,0.07)';
     for (let y = 1; y < DIM.H; y++) for (let x = 1; x < W; x++) {
       ctx.beginPath(); ctx.arc(fx + x * s, fy + y * s, Math.max(1, s * 0.04), 0, Math.PI * 2); ctx.fill();
     }
@@ -337,6 +373,33 @@ export class Renderer {
     }
   }
 
+  // Фон шахты: тёплый свет фонаря сверху и раскосы крепи в верхних углах.
+  drawMineBack(t, fx, fy, fw, fh) {
+    const { ctx, s } = this;
+    const flick = 0.9 + 0.1 * Math.sin(t * 7) * Math.sin(t * 3.1);
+    const lamp = ctx.createRadialGradient(fx + fw / 2, fy, s * 0.3, fx + fw / 2, fy, fh * 0.9);
+    lamp.addColorStop(0, `rgba(255,196,110,${0.22 * flick})`);
+    lamp.addColorStop(1, 'rgba(255,196,110,0)');
+    ctx.fillStyle = lamp;
+    ctx.fillRect(fx, fy, fw, fh);
+    ctx.save();
+    ctx.fillStyle = '#6e4520';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = Math.max(1.5, s * 0.06);
+    for (const dir of [1, -1]) {
+      const x0 = dir > 0 ? fx : fx + fw;
+      ctx.beginPath();
+      ctx.moveTo(x0, fy); ctx.lineTo(x0 + dir * s * 1.3, fy); ctx.lineTo(x0, fy + s * 1.3);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    // Лампа на крючке
+    ctx.strokeStyle = 'rgba(29,27,46,0.8)';
+    ctx.beginPath(); ctx.moveTo(fx + fw / 2, fy); ctx.lineTo(fx + fw / 2, fy + s * 0.25); ctx.stroke();
+    ctx.fillStyle = `rgba(255,214,120,${0.85 * flick})`;
+    ctx.beginPath(); ctx.arc(fx + fw / 2, fy + s * 0.38, s * 0.14, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
   drawIdle(t) {
     const { ctx, dpr } = this;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -344,8 +407,9 @@ export class Renderer {
     this.drawFrame(t, null);
     const { f, s } = this;
     rr(ctx, f, f, W * s, DIM.H * s, s * 0.18);
-    ctx.fillStyle = '#23263a';
+    ctx.fillStyle = this.skin === 'mine' ? '#2e2116' : '#23263a';
     ctx.fill();
+    if (this.skin === 'mine') { ctx.save(); rr(ctx, f, f, W * s, DIM.H * s, s * 0.18); ctx.clip(); this.drawMineBack(t, f, f, W * s, DIM.H * s); ctx.restore(); }
   }
 
   drawNext(queue) {
