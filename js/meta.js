@@ -3,6 +3,16 @@ const OLD_KEY = 'apocblocks.save.v1'; // до слотов — переноси�
 const META_KEY = 'apocblocks.meta';
 const slotKey = n => `apocblocks.slot.${n}`;
 export const SLOTS = 3;
+// Версия формата сохранения. Меняешь формат — поднимай версию и добавляй шаг в migrate().
+// Правило: миграция только добавляет и пересчитывает, но никогда не отнимает у игрока прогресс.
+export const SAVE_VERSION = 1;
+
+function migrate(s) {
+  const v = s.v || 0;
+  // v0 → v1: до версий; все нужные поля уже дополняются значениями по умолчанию при загрузке.
+  if (v < 1) s.v = 1;
+  return s;
+}
 
 export const MODULES = [
   { id: 'shield', threats: ['radiation'], name: 'Свинцовая обшивка',      desc: 'Радиация выжигает меньше клеток',          icon: 'radiation' },
@@ -42,12 +52,13 @@ export function saveMeta(m) { write(META_KEY, m); }
 export function loadSlot(n) {
   const s = read(slotKey(n));
   if (!s) return null;
+  migrate(s);
   const d = defaults();
   if (s.hardOnly === undefined) s.hardOnly = !s.mission; // старые сохранения: миссии до сложности не в счёт
   if (!s.diffsUsed) s.diffsUsed = s.mission ? ['?'] : []; // старые миссии — сложность неизвестна
   return { ...d, ...s, modules: { ...d.modules, ...(s.modules || {}) } };
 }
-export function saveSlot(n, s) { s.updated = Date.now(); write(slotKey(n), s); }
+export function saveSlot(n, s) { s.updated = Date.now(); s.v = SAVE_VERSION; write(slotKey(n), s); }
 export function clearSlot(n) { try { localStorage.removeItem(slotKey(n)); } catch (e) { /* хранилище недоступно */ } }
 
 export function readiness(s) {
