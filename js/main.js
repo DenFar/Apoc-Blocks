@@ -454,14 +454,10 @@ function showDigResult(r) {
     <div class="muted">${r.lines} рядов × бур ${fmtM(r.depth / Math.max(1, r.lines))} м · ${r.score} очков · шахта бункера: ${fmtM(save.digTotal)} м</div>
     <ol class="leader">${board}</ol>
     <div class="muted">Таблица рекордов пока только на этом устройстве.</div>
-    <div class="row eq">
-      <button class="btn" id="bTake">Забрать<br><b>+${reward}</b></button>
-      <button class="btn ad" id="bX2">Реклама ×2<br><b>+${reward * 2}</b></button>
-    </div>
+    <div class="muted">Рытьё — честное соревнование: без рекламных бонусов и капсул времени.</div>
+    <button class="btn big" id="bTake">Забрать +${reward}</button>
   `, () => {
-    const take = amount => { save.res += amount; persist(); afterMission(() => { showMenu(); checkAch(); }); };
-    on('#bTake', () => take(reward));
-    on('#bX2', () => showAd(() => take(reward * 2)));
+    on('#bTake', () => { save.res += reward; persist(); afterMission(() => { showMenu(); checkAch(); }); });
   });
 }
 
