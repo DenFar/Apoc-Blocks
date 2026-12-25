@@ -11,7 +11,7 @@ export const MODULES = [
   { id: 'net',    threats: ['meteors'], name: 'Противометеорная сетка', desc: 'Меньше метеоритов',                        icon: 'meteor' },
   { id: 'anchor', threats: ['anomaly'], name: 'Гравитационный якорь',   desc: 'Аномалия короче, фигуры реже перестраиваются', icon: 'anomaly' },
 ];
-export const COSTS = [200, 500, 1000];
+export const COSTS = [600, 1500, 3000];
 export const MAX_LVL = 3;
 
 export function defaults() {
