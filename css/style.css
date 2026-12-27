@@ -365,7 +365,7 @@ body:has(#dynDemo:not(.hidden)) #nitroBtn { position: relative; z-index: 36; }
 .telegraph .tg-seg { cursor: pointer; }
 .telegraph .tg-seg rect { fill: #2c3358; transition: fill .2s; }
 .telegraph .tg-seg text { text-anchor: middle; font-family: inherit; pointer-events: none; transition: fill .2s; }
-.telegraph .tg-name { font-size: 12.5px; font-weight: 900; fill: #fff3d6; }
+.telegraph .tg-name { font-size: 11.5px; font-weight: 900; fill: #fff3d6; letter-spacing: -.02em; }
 .telegraph .tg-score { font-size: 10px; font-weight: 700; fill: #b7bedf; }
 .telegraph .tg-seg.on rect { fill: #ffd166; }
 .telegraph .tg-seg.on.tg-hard rect { fill: #ff6b4a; }
@@ -402,3 +402,18 @@ body:has(#dynDemo:not(.hidden)) #nitroBtn { position: relative; z-index: 36; }
   .notice { font-size: 12px; }
   .muted { font-size: 11px; }
 }
+
+/* Золотая табличка вместо кнопки стройки, когда акт пройден */
+.btn.plaque { background: linear-gradient(135deg, #fff1b8 0%, #f3cf5a 35%, #d9a441 65%, #f6dc85 100%); color: #5a3a08; text-shadow: 0 1px 0 rgba(255,255,255,.6); border-color: #7a5216; box-shadow: 0 4px 0 #7a5216, inset 0 0 0 3px rgba(255,255,255,.35); position: relative; }
+.btn.plaque::before, .btn.plaque::after { content: ""; position: absolute; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: #7a5216; }
+.btn.plaque::before { left: 8px; } .btn.plaque::after { right: 8px; }
+.btn.plaque small { font-weight: 700; opacity: .9; }
+.notice.gift-day { background: #dff6ff; }
+
+.hero-row .res { display: flex; align-items: center; gap: 4px; }
+.hero-row .res .ni svg { width: 26px; height: 26px; display: block; }
+.stock-row { display: flex; justify-content: space-around; background: #dff6ff; border: 3px solid var(--ink); border-radius: 14px; padding: 6px; }
+.stock-row span { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 6px; }
+.stock-row svg { width: 26px; height: 26px; grid-row: span 2; }
+.stock-row b { font-size: 20px; line-height: 1; }
+.stock-row small { font-size: 11px; opacity: .7; }

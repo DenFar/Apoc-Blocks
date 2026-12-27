@@ -153,6 +153,7 @@ function dailyNitro() {
   save.nitroDay = t;
   save.nitroAds = 0;
   save.nitro += NITRO_DAILY;
+  save.giftUnseen = true; // подарок ждёт в магазине — на кнопке магазина красная точка
   persist();
   return true;
 }
@@ -309,7 +310,7 @@ function telegraphSVG(cur) {
 function showMenu() {
   if (!meta.tutorialSeen) return showWelcome();
   resetHud();
-  const gift = dailyNitro();
+  dailyNitro(); // ежедневный азот; сообщение о нём ждёт в магазине
   const ready = M.readiness(save), pct = Math.round(ready * 100);
   const nt = newThreatFor(save.mission, act()), nin = nextThreatIn(save.mission, act());
   let notice;
@@ -319,9 +320,13 @@ function showMenu() {
   else if (nin) notice = `<div class="notice"><span class="ni">${ICONS.help}</span><span>Новая угроза через ${nin} ${plural(nin, 'миссию', 'миссии', 'миссий')}…</span></div>`;
   else notice = '';
   const done = ready >= 1;
+  // Достроено: кнопка стройки превращается в золотую табличку с датой — эпопея акта пройдена.
+  const doneKey = isArk() ? 'arkDoneAt' : 'bunkerDoneAt';
+  if (done && !save[doneKey]) { save[doneKey] = Date.now(); persist(); }
+  const doneDate = done ? new Date(save[doneKey]).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/\s*г\.$/, '') : '';
   const doneNote = !done ? '' : isArk()
-    ? `<div class="notice done"><b>Ковчег достроен!</b><br>Океан пережили. Но земная кора трещит по швам… Акт III — скоро.</div>`
-    : `<div class="notice done"><b>Бункер достроен!</b><br>Сейсмологи сообщают о мега-цунами. Пора строить ковчег.</div><button class="btn big ark-go" id="bArk">${ICONS.ark}<span>Акт II · Ковчег</span></button>`;
+    ? `<div class="muted">Океан пережили. Но земная кора трещит по швам… Акт III — скоро.</div>`
+    : `<button class="btn big ark-go" id="bArk">${ICONS.ark}<span>Акт II · Ковчег</span></button>`;
   show(`
     <div class="menu-head">
       <h1 class="title">APOCALYPTIC<br><span>BLOCKS</span></h1>
@@ -332,9 +337,9 @@ function showMenu() {
     <div class="hero">
       <div class="hero-l">${dogSVG(done && save.pure)}
         <div class="hero-row">
-          <div class="res"><span>Ресурсы</span><b>${save.res}</b></div>
+          <div class="res" title="Ресурсы"><span class="ni">${ICONS.res}</span><b>${save.res}</b></div>
           <button class="round-btn mini" id="bWheel" aria-label="Колесо фортуны">${ICONS.wheel}${wheelState().free > 0 ? '<i class="dot"></i>' : ''}</button>
-          <button class="round-btn mini" id="bShop" aria-label="Магазин">${ICONS.shop}</button>
+          <button class="round-btn mini" id="bShop" aria-label="Магазин">${ICONS.shop}${save.giftUnseen ? '<i class="dot"></i>' : ''}</button>
         </div>
       </div>
       ${telegraphSVG(save.diff)}
@@ -345,11 +350,11 @@ function showMenu() {
     ${save.diff === 'hard' && save.hardOnly && !done && !isArk() ? '<div class="muted">Пройди весь бункер на «Сложно» — получишь кое-что латунное.</div>' : ''}
     <button class="btn big" id="bPlay">Миссия ${save.mission + 1}</button>
     <div class="row eq menu-pair">
-      <button class="btn" id="bBunker" ${save.mission === 0 ? 'disabled' : ''}>${save.mission === 0 ? (isArk() ? 'Ковчег' : 'Бункер') + '<small>после первой миссии</small>' : 'Строить<small>' + placeName() + '</small>'}</button>
+      ${done ? `<button class="btn plaque" id="bBunker">${isArk() ? 'Ковчег' : 'Бункер'} достроен<small>${doneDate}</small></button>`
+        : `<button class="btn" id="bBunker" ${save.mission === 0 ? 'disabled' : ''}>${save.mission === 0 ? (isArk() ? 'Ковчег' : 'Бункер') + '<small>после первой миссии</small>' : 'Строить<small>' + placeName() + '</small>'}</button>`}
       ${digUnlocked() ? `<button class="btn dig" id="bDig">Рытьё<small>${save.digBest ? 'рекорд ' + save.digBest + ' м' : 'вглубь до упора'}</small></button>`
         : `<button class="btn dig" disabled>🔒 Рытьё<small>${digLockText()}</small></button>`}
     </div>
-    ${gift ? `<div class="notice done">Сегодня в подарок: азот ×${NITRO_DAILY}. Запасы видны на экране миссии.</div>` : ''}
     ${save.best ? `<div class="muted">Рекорд: ${save.best}</div>` : ''}
     ${meta.amnestyUntil > Date.now() ? `<div class="muted">Без рекламы между миссиями ещё ${amnestyLeft()}</div>` : ''}
   `, () => {
@@ -505,12 +510,15 @@ function spin(back) {
 function showShop(back) {
   const left = NITRO_AD_PER_DAY - save.nitroAds;
   const buy = (title, fn) => showAd(() => { fn(); meta.purchaseDay = todayStr(); persist(); persistMeta(); showShop(back); }, 'Покупка', 'Здесь будет оплата через магазин приложений');
+  const gift = save.giftUnseen;
+  if (gift) { save.giftUnseen = false; persist(); }
   show(`
     <h2>Магазин</h2>
-    <div class="nitro-row">
-      <span class="ni">${ICONS.nitro}</span><span><b>Азот: ${save.nitro}</b></span>
-      <span class="ni">${ICONS.capsule}</span><span><b>Капсулы: ${save.capsules}</b></span>
-      <span class="ni">${ICONS.dynamite}</span><span><b>Динамит: ${save.dynamite}</b></span>
+    ${gift ? `<div class="notice gift-day"><span class="ni">${ICONS.nitro}</span><span><b>А это тебе, горемыка: азот ×${NITRO_DAILY}!</b><br>Ежедневный подарок уже лежит в запасах. Заглядывай каждый день.</span></div>` : ''}
+    <div class="stock-row">
+      <span title="Азот">${ICONS.nitro}<b>${save.nitro}</b><small>азот</small></span>
+      <span title="Капсулы времени">${ICONS.capsule}<b>${save.capsules}</b><small>капсулы</small></span>
+      <span title="Динамит">${ICONS.dynamite}<b>${save.dynamite}</b><small>динамит</small></span>
     </div>
     <div class="shop">
       <div class="item"><span class="ni">${ICONS.nitro}</span><span><b>Азот ×${NITRO_AD}</b><small>за рекламу · ${left} из ${NITRO_AD_PER_DAY} сегодня</small></span><button class="btn small ad" id="bNAd" ${left > 0 ? '' : 'disabled'}>Смотреть</button></div>
