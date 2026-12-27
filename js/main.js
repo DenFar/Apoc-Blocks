@@ -514,7 +514,7 @@ function showShop(back) {
   if (gift) { save.giftUnseen = false; persist(); }
   show(`
     <h2>Магазин</h2>
-    ${gift ? `<div class="notice gift-day"><span class="ni">${ICONS.nitro}</span><span><b>А это тебе, горемыка: азот ×${NITRO_DAILY}!</b><br>Ежедневный подарок уже лежит в запасах. Заглядывай каждый день.</span></div>` : ''}
+    ${gift ? `<div class="notice gift-day"><span class="ni">${ICONS.nitro}</span><span><b>Подарок дня: азот ×${NITRO_DAILY}!</b><br>Уже лежит в твоих запасах. Заглядывай каждый день — тут всегда что-нибудь ждёт.</span></div>` : ''}
     <div class="stock-row">
       <span title="Азот">${ICONS.nitro}<b>${save.nitro}</b><small>азот</small></span>
       <span title="Капсулы времени">${ICONS.capsule}<b>${save.capsules}</b><small>капсулы</small></span>
