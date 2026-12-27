@@ -196,7 +196,7 @@ export const dogBigFreezeSVG = `<svg class="dog" viewBox="0 0 250 150" aria-hidd
   </g>
 </svg>`;
 
-// «Easy Come, Easy Go»: такса в тёмных очках развалилась в шезлонге на палубе с коктейлем, вокруг штиль.
+// «Take It Easy»: такса в тёмных очках развалилась в шезлонге на палубе с коктейлем, вокруг штиль.
 export const dogChillSVG = `<svg class="dog" viewBox="0 0 250 150" aria-hidden="true">
   <defs><linearGradient id="chSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fe0ff"/><stop offset=".6" stop-color="#d8f4ff"/><stop offset=".61" stop-color="#4fb3e8"/><stop offset="1" stop-color="#2d8cff"/></linearGradient></defs>
   <rect x="0" y="0" width="250" height="150" rx="14" fill="url(#chSky)"/>

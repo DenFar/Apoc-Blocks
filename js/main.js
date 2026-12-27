@@ -670,7 +670,7 @@ const ACHS = [
     hint: s => s.pure ? 'Дострой бункер, ни разу не проиграв.' : 'В этой игре уже был проигрыш.', done: s => (s.act || 1) === 1 && M.readiness(s) >= 1 && s.pure },
   { id: 'brass_balls', name: 'Brass balls', art: () => dogSuitSVG, desc: 'Весь бункер построен на «Сложно».',
     hint: s => s.hardOnly ? 'Проходи все миссии на «Сложно».' : 'В этой игре были миссии не на «Сложно».', done: s => (s.act || 1) === 1 && M.readiness(s) >= 1 && s.hardOnly && s.mission > 0 },
-  { id: 'easy_come', name: 'Easy Come, Easy Go', art: () => dogChillSVG, desc: 'Вся игра пройдена на «Легко».',
+  { id: 'take_it_easy', name: 'Take It Easy', art: () => dogChillSVG, desc: 'Вся игра пройдена на «Легко».',
     hint: s => s.diffsUsed.every(d => d === 'easy') ? 'Проходи все миссии на «Легко» до самого конца.' : 'В этой игре были миссии не на «Легко».',
     done: s => (s.act || 1) === 2 && M.readiness(s) >= 1 && s.diffsUsed.length > 0 && s.diffsUsed.every(d => d === 'easy') },
   { id: 'waterworld', name: 'Waterworld', art: () => dogSailorSVG, desc: 'Ковчег достроен: океан пережит.',
