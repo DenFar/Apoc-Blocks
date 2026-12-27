@@ -1,5 +1,5 @@
 // Одна партия (миссия): стакан, падающая фигура, очки, катаклизмы.
-import { W, HIDDEN, DIM, DIFF, DYN, DYN_FUSE, DYN_R, DYN_FALL, NITRO_SEC, NITRO_SLOW, NITRO_FADE_STEP, NITRO_MIN_SEC, NITRO_RECOVER_ROWS } from './config.js';
+import { W, HIDDEN, DIM, DIFF, DYN, DYN_FUSE, DYN_R, DYN_R_BIG, DYN_BIG_CHANCE, DYN_FALL, NITRO_SEC, NITRO_SLOW, NITRO_FADE_STEP, NITRO_MIN_SEC, NITRO_RECOVER_ROWS } from './config.js';
 import * as B from './board.js';
 import { SHAPES, rotateCW, bounds, normalize, Randomizer } from './pieces.js';
 import { CataclysmManager } from './cataclysms.js';
@@ -148,8 +148,9 @@ export class Game {
 
   explode(x, y) {
     let n = 0;
-    for (let dy = -DYN_R; dy <= DYN_R; dy++) for (let dx = -DYN_R; dx <= DYN_R; dx++) {
-      if (dx * dx + dy * dy > DYN_R * DYN_R) continue;
+    const big = Math.random() < DYN_BIG_CHANCE, R = big ? DYN_R_BIG : DYN_R; // до последнего неизвестно, как рванёт
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      if (dx * dx + dy * dy > R * R) continue;
       const cx = x + dx, cy = y + dy;
       if (cx < 0 || cx >= W || cy < 0 || cy >= DIM.HT || !this.grid[cy][cx]) continue;
       this.burst(cx + 0.5, cy + 0.5, this.grid[cy][cx], 5);
@@ -160,9 +161,10 @@ export class Game {
       const a = Math.random() * Math.PI * 2, v = 3 + Math.random() * 9, life = 0.4 + Math.random() * 0.5;
       this.particles.push({ x: x + 0.5, y: y + 0.5, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2, life, max: life, color: ['#ffd166', '#ff8a3d', '#ff5a32', '#fff3b0'][i % 4], size: 0.12 + Math.random() * 0.2 });
     }
-    this.flashes.push({ x, y, life: 0.6, color: '#ffb347', r: DYN_R + 0.5 });
+    this.flashes.push({ x, y, life: 0.6, color: '#ffb347', r: R + 0.5 });
+    if (big) { this.addText(W / 2, Math.max(HIDDEN + 1, y - 1), 'Мощно рвануло!', '#ff8a3d'); this.shake = 1.1; }
     this.dyn = null;
-    this.shake = 0.8;
+    if (!big) this.shake = 0.8;
     this.sfx('boom');
     B.chunkGravity(this.grid); // очков за взорванное нет, а вот линии, собравшиеся после обвала, — честные
     this.fixOverlap();
