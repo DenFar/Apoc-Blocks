@@ -1,7 +1,9 @@
 // Сохранение (3 слота) и постройки бункера.
+// Тестовые сборки (например, «сразу акт II») хранят сохранения отдельно, чтобы не трогать основную игру.
+const PFX = (typeof window !== 'undefined' && window.__SAVE_PREFIX) || 'apocblocks';
 const OLD_KEY = 'apocblocks.save.v1'; // до слотов — переносится в слот 1
-const META_KEY = 'apocblocks.meta';
-const slotKey = n => `apocblocks.slot.${n}`;
+const META_KEY = `${PFX}.meta`;
+const slotKey = n => `${PFX}.slot.${n}`;
 export const SLOTS = 3;
 // Версия формата сохранения. Меняешь формат — поднимай версию и добавляй шаг в migrate().
 // Правило: миграция только добавляет и пересчитывает, но никогда не отнимает у игрока прогресс.

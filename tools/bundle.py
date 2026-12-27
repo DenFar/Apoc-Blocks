@@ -21,6 +21,7 @@ html = (root/'index.html').read_text()
 css = (root/'css'/'style.css').read_text()
 html = html.replace('<link rel="stylesheet" href="css/style.css">', f'<style>\n{css}\n</style>')
 dbg = 'window.__FORCE_DEBUG = true;\n' if '--debug' in sys.argv else ''
+if '--act2' in sys.argv: dbg += 'window.__START_ACT2 = true;\nwindow.__SAVE_PREFIX = "apocblocks-act2";\n'
 html = html.replace('<script type="module" src="js/main.js"></script>', f'<script>\n"use strict";\n{dbg}{js}\n</script>')
 out.write_text(html)
 print(out, len(html))

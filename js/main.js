@@ -1239,4 +1239,13 @@ if (DEBUG) {
   window.__meta = () => meta;
 }
 
+// Тестовая сборка «Акт II с начала»: пустой слот сразу получает достроенный бункер и стоит в начале ковчега.
+if (window.__START_ACT2 && (save.act || 1) === 1 && save.mission === 0 && M.readiness(save) === 0) {
+  Object.assign(save, { mission: 30, modules: Object.fromEntries(M.MODULES.map(m => [m.id, M.MAX_LVL])), met: [...UNLOCK], tutorialRewarded: true, dynGift: true, nitroIntro: true, capGift: true });
+  M.startArk(save);
+  persist();
+  meta.tutorialSeen = true; // обучение акта I тут ни к чему
+  persistMeta();
+}
+
 showMenu();
