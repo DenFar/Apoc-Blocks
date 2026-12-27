@@ -64,7 +64,10 @@ window.addEventListener('keydown', e => { if (e.code === 'KeyN') useNitro(); });
 // ---------- Динамит ----------
 $('#dynBtn .ic').innerHTML = ICONS.dynamite;
 function useDynamite() {
-  if (!game || save.dynamite <= 0 || !game.useDynamite()) return;
+  if (!game || save.dynamite <= 0) return;
+  const demo = !!game.dynWait;
+  if (demo) { game.dynWait = false; $('#dynDemo').classList.add('hidden'); game.resume(); }
+  if (!game.useDynamite(demo)) return;
   $('#dynBtn').classList.remove('intro');
   save.dynamite--;
   save.dynUsed = (save.dynUsed || 0) + 1;
@@ -81,24 +84,27 @@ function dynHud() {
   $('#dynCount').textContent = save.dynamite;
   $('#dynTime').textContent = g.dyn ? Math.max(1, Math.ceil(g.dyn.fuse)) + 'с' : '';
   $('#dynBtn').classList.toggle('active', !!g.dyn);
-  $('#dynBtn').disabled = save.dynamite <= 0 || !g.canDynamite();
+  $('#dynBtn').disabled = save.dynamite <= 0 || (!g.canDynamite() && !g.dynWait);
 }
 
 // Знакомство: одна шашка в подарок, когда стакан впервые забит наполовину (с третьей миссии).
+// Всё замирает, и игра ждёт, пока игрок нажмёт мигающую шашку. Угроз в этот момент нет и не будет, пока шашка не рванёт.
 function dynIntro() {
   const g = game;
   if (!g || g.state !== 'play' || g.isTutorial || g.endless || save.dynGift || save.mission < 2 || g.freeRows() > DIM.H / 2) return;
+  if (g.cat.phase !== 'idle' || g.dyn || g.piece?.bite) return; // дождёмся затишья
   save.dynGift = true;
   save.dynamite++;
   persist();
   g.pause();
-  show(`
-    <div class="coach-ic">${ICONS.dynamite}</div>
-    <h2>Держи динамит!</h2>
-    <p>Стакан забивается — самое время. Жми на шашку вверху: она упадёт на самую высокую кучу и через 5 секунд разнесёт всё вокруг в радиусе двух клеток, а иногда и трёх — как повезёт. Фигуры можно класть прямо на неё.</p>
-    <p class="muted">Очков за взрыв нет — только свободное место. Больше динамита — джекпот колеса фортуны или магазин.</p>
-    <button class="btn big" id="bGotIt">Попробовать</button>
-  `, () => on('#bGotIt', () => { hide(); g.resume(); $('#dynBtn').classList.add('intro'); }));
+  g.dynWait = true;
+  dynHud();
+  $('#dynBtn').classList.remove('hidden');
+  $('#dynBtn').classList.add('intro');
+  const r = $('#dynBtn').getBoundingClientRect();
+  const el = $('#dynDemo');
+  el.innerHTML = `<div class="dd-arrow" style="left:${r.left + r.width / 2}px;top:${r.bottom + 6}px"></div><div class="dd-card" style="top:${r.bottom + 50}px"><div class="coach-ic">${ICONS.dynamite}</div><b>Стакан забивается — пора рвануть!</b><span>Держи динамит. Жми на мигающую шашку.</span></div>`;
+  el.classList.remove('hidden');
 }
 
 function nitroHud() {
@@ -880,6 +886,7 @@ const COACH = {
 };
 
 function coach(key) {
+  if (game && (game.dynWait || game.dynDemo)) return; // не перебиваем показ динамита
   if (isArk() && COACH[key + '_ark']) key += '_ark'; // в ковчеге у общих угроз свои защиты
   if (!meta.adaptiveTut || !game || game.isTutorial || save.seen.includes(key)) return;
   save.seen.push(key);
@@ -1057,7 +1064,7 @@ function showAd(done, title = 'Реклама', text = 'Здесь будет р
 }
 
 function togglePause() {
-  if (!game) return;
+  if (!game || game.dynWait) return; // во время показа динамита пауза не нужна — игра и так стоит
   if (game.state === 'paused') { hide(); game.resume(); return; }
   if (game.state !== 'play' && game.state !== 'clearing') return;
   game.pause();

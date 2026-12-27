@@ -103,19 +103,47 @@ export class Game {
   // ---------- Динамит ----------
   canDynamite() { return !this.dyn && !this.endless && !this.isTutorial && (this.state === 'play' || this.state === 'clearing'); }
 
-  useDynamite() {
+  // demo: показ при знакомстве — точно в самую высокую кучу и всегда мощный взрыв, угрозы ждут.
+  useDynamite(demo = false) {
     if (!this.canDynamite()) return false;
-    // Целится в самую высокую кучу, но с разбросом в колонку — хаотично, но почти всегда по делу.
-    let top = DIM.HT, best = [];
+    // Целится туда, где взрыв снесёт больше всего (при равенстве — в кучу повыше), но с разбросом
+    // в колонку — хаотично, но почти всегда по делу.
+    let most = -1, best = [];
     for (let x = 0; x < DIM.W; x++) {
       let y = HIDDEN;
       while (y < DIM.HT && !this.grid[y][x]) y++;
-      if (y < top) { top = y; best = [x]; } else if (y === top) best.push(x);
+      const n = this.blastCount(x, y - 1, DYN_R) + (DIM.HT - y) * 0.01;
+      if (n > most + 1e-9) { most = n; best = [x]; } else if (Math.abs(n - most) < 1e-9) best.push(x);
     }
-    const x = Math.max(0, Math.min(DIM.W - 1, best[Math.floor(Math.random() * best.length)] + Math.floor(Math.random() * 3) - 1));
-    this.dyn = { x, y: 0, state: 'fall', fuse: DYN_FUSE, tick: DYN_FUSE };
+    const pick = best[Math.floor(Math.random() * best.length)];
+    const x = demo ? pick : Math.max(0, Math.min(DIM.W - 1, pick + Math.floor(Math.random() * 3) - 1));
+    this.dyn = { x, y: 0, state: 'fall', fuse: DYN_FUSE, tick: DYN_FUSE, demo };
+    if (demo) this.dynDemo = true;
     this.sfx('fuse');
     return true;
+  }
+
+  // Салют: ракеты взлетают из воронки и рассыпаются цветными звёздами.
+  fireworks(x, y, n) {
+    const cols = ['#ff5a5f', '#ffd166', '#6bcb77', '#4d96ff', '#ff9f43', '#c77dff', '#7fdcff'];
+    for (let i = 0; i < n; i++) {
+      const life = 0.45 + Math.random() * 0.4;
+      this.particles.push({ x: x + 0.5, y: y + 0.5, vx: (Math.random() - 0.5) * 5, vy: -(7 + Math.random() * 3), life, max: life, color: '#fff3b0', size: 0.18, grav: 5, rocket: cols[(i + Math.floor(Math.random() * 7)) % 7], delay: i * 0.12 });
+    }
+    this.sfx('whistle');
+  }
+
+  // Взрыв направленный: шашка лежит сверху, поэтому центр уходит вглубь кучи.
+  blastCenter(y, R) { return Math.min(DIM.HT - 1, y + R - 1); }
+  blastCount(x, y, R) {
+    const cy0 = this.blastCenter(y, R);
+    let n = 0;
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      if (dx * dx + dy * dy > R * R) continue;
+      const cx = x + dx, cy = cy0 + dy;
+      if (cx >= 0 && cx < DIM.W && cy >= HIDDEN && cy < DIM.HT && this.grid[cy][cx] && this.grid[cy][cx] !== DYN) n++;
+    }
+    return n;
   }
 
   pieceAt(x, y) { const p = this.piece; return !!p && p.cells.some(([cx, cy]) => p.x + cx === x && p.y + cy === y); }
@@ -152,7 +180,9 @@ export class Game {
 
   explode(x, y) {
     let n = 0;
-    const big = Math.random() < DYN_BIG_CHANCE, R = big ? DYN_R_BIG : DYN_R; // до последнего неизвестно, как рванёт
+    const big = this.dyn?.demo || Math.random() < DYN_BIG_CHANCE, R = big ? DYN_R_BIG : DYN_R; // до последнего неизвестно, как рванёт
+    if (this.grid[y]?.[x] === DYN) { this.grid[y][x] = 0; n++; }
+    y = this.blastCenter(y, R); // направленный заряд: бьёт вглубь кучи, а не в воздух
     for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
       if (dx * dx + dy * dy > R * R) continue;
       const cx = x + dx, cy = y + dy;
@@ -168,6 +198,9 @@ export class Game {
     this.flashes.push({ x, y, life: 0.6, color: '#ffb347', r: R + 0.5 });
     if (big) { this.addText(DIM.W / 2, Math.max(HIDDEN + 1, y - 1), 'Мощно рвануло!', '#ff8a3d'); this.shake = 1.1; }
     this.dyn = null;
+    if (this.dynDemo) this.cat.wait = 0; // после показа — спокойная пауза, чтобы игрок полюбовался
+    this.dynDemo = false; // показ окончен — угрозы снова могут приходить
+    this.fireworks(x, y, big ? 6 : 4);
     if (!big) this.shake = 0.8;
     this.sfx('boom');
     B.chunkGravity(this.grid); // очков за взорванное нет, а вот линии, собравшиеся после обвала, — честные
@@ -524,8 +557,25 @@ export class Game {
   }
 
   updateFx(dt) {
-    for (const p of this.particles) { p.vy += 14 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
-    this.particles = this.particles.filter(p => p.life > 0);
+    const born = [];
+    for (const p of this.particles) {
+      if (p.delay > 0) { p.delay -= dt; continue; }
+      p.vy += (p.grav ?? 14) * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+      if (p.rocket) {
+        if (Math.random() < 0.7) born.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5), vy: 1, life: 0.3, max: 0.3, color: '#ffd166', size: 0.07, grav: 2 });
+        if (p.y < HIDDEN + 1.5) p.life = 0; // не улетаем за верх стакана
+        if (p.life <= 0) { // хлоп — звезда
+          const k = 36;
+          for (let i = 0; i < k; i++) {
+            const a = (i / k) * Math.PI * 2, v = 4 + Math.random() * 2.5, life = 1 + Math.random() * 0.6;
+            born.push({ x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, color: i % 4 ? p.rocket : '#ffffff', size: 0.2, grav: 2.2, star: true });
+          }
+          born.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.25, max: 0.25, color: '#ffffff', size: 1.4, grav: 0, star: true }); // вспышка
+          this.sfx('pop');
+        }
+      }
+    }
+    this.particles = this.particles.filter(p => p.life > 0 || p.delay > 0).concat(born);
     for (const t of this.texts) { t.y -= dt * 1.1; t.life -= dt; }
     this.texts = this.texts.filter(t => t.life > 0);
     for (const f of this.flashes) f.life -= dt;

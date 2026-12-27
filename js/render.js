@@ -664,6 +664,21 @@ export class Renderer {
     }
 
     for (const pt of g.particles) {
+      if (pt.delay > 0) continue;
+      if (pt.star) { // салют: круглые звёзды со свечением и мерцанием
+        const a = Math.max(0, pt.life / pt.max) * (0.75 + 0.25 * Math.sin(t * 40 + pt.x * 7));
+        const cx = fx + pt.x * s, cy = py(pt.y), r = pt.size * s * 0.5;
+        ctx.globalCompositeOperation = 'lighter'; // звёзды светятся поверх стакана
+        ctx.globalAlpha = a * 0.45;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath(); ctx.arc(cx, cy, r * 2.6, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = a;
+        ctx.beginPath(); ctx.arc(cx, cy, r * 1.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(cx, cy, r * 0.5, 0, Math.PI * 2); ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+        continue;
+      }
       ctx.globalAlpha = Math.max(0, pt.life / pt.max);
       ctx.fillStyle = COLORS[typeof pt.color === 'number' && pt.color >= ICE ? pt.color - ICE : pt.color] || pt.color;
       const sz = pt.size * s;

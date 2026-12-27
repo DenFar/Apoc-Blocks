@@ -524,6 +524,7 @@ export class CataclysmManager {
     if (this.crack) { this.crack.t += dt; if (this.crack.t > 2.6) this.crack = null; } // трещина на стекле тает
     if (this.phase === 'idle') {
       if (this.g.isTutorial) return; // в обучении катаклизмы вызываются по сценарию
+      if (this.g.dynDemo && this.g.dyn) return; // пока показываем динамит, угрозы ждут
       this.wait += dt;
       if (this.wait >= this.threshold()) this.pick();
     } else if (this.phase === 'warn') {

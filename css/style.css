@@ -334,3 +334,14 @@ body.ready #stock { display: flex; }
 }
 .btn.ark-go { display: flex; align-items: center; justify-content: center; gap: 10px; background: linear-gradient(#7cc4ff, #2d8cff); color: #fff; }
 .btn.ark-go svg { width: 34px; height: 34px; flex: 0 0 auto; }
+
+/* Показ динамита: всё замерло, затемнение пропускает нажатия к кнопке шашки */
+#dynDemo { position: fixed; inset: 0; z-index: 35; background: rgba(10,8,22,.55); pointer-events: none; }
+#dynDemo .dd-card { position: absolute; left: 50%; transform: translateX(-50%); width: min(86%, 340px); background: #fff3d6; color: var(--ink); border: 4px solid var(--ink); border-radius: 22px; padding: 14px 16px; text-align: center; box-shadow: 0 6px 0 var(--ink); display: flex; flex-direction: column; gap: 6px; }
+#dynDemo .dd-card b { font-size: 21px; font-weight: 900; line-height: 1.2; }
+#dynDemo .dd-card span { font-size: 15px; }
+#dynDemo .dd-arrow { position: absolute; transform: translateX(-50%); width: 0; height: 0; border-left: 16px solid transparent; border-right: 16px solid transparent; border-bottom: 28px solid #ffd166; filter: drop-shadow(0 2px 0 var(--ink)); animation: ddBob .5s ease-in-out infinite alternate; }
+@keyframes ddBob { from { margin-top: 0; } to { margin-top: 10px; } }
+body:has(#dynDemo:not(.hidden)) #dynBtn { position: relative; z-index: 36; }
+.icon-btn.dyn.intro { animation: dynBlink .45s ease-in-out infinite alternate; }
+@keyframes dynBlink { from { transform: scale(1); box-shadow: 0 0 0 0 #ffd166; background: #ffd0d0; } to { transform: scale(1.18); box-shadow: 0 0 0 6px #ffd166, 0 0 22px #ff5a32; background: #ff8a8a; } }
