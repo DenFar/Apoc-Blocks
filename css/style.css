@@ -356,3 +356,49 @@ body:has(#dynDemo:not(.hidden)) #nitroBtn { position: relative; z-index: 36; }
 .btn.cap.intro { animation: capBlink .5s ease-in-out infinite alternate; }
 @keyframes capBlink { from { transform: scale(1); box-shadow: 0 4px 0 var(--ink); } to { transform: scale(1.04); box-shadow: 0 4px 0 var(--ink), 0 0 0 5px #d9c6ff, 0 0 20px #b388ff; } }
 .notice.gift { background: #efe6ff; border-color: #b388ff; }
+
+/* Главное меню: такса и ресурсы слева, машинный телеграф сложности справа */
+.hero { display: flex; align-items: center; justify-content: center; gap: 6px; margin: -2px 0; }
+.hero-l { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.hero-l .dog { width: 100%; max-width: 190px; margin: 0; }
+.telegraph { flex: 0 0 auto; width: 124px; height: 150px; overflow: visible; }
+.telegraph .tg-seg { cursor: pointer; }
+.telegraph .tg-seg rect { fill: #2c3358; transition: fill .2s; }
+.telegraph .tg-seg text { text-anchor: middle; font-family: inherit; pointer-events: none; transition: fill .2s; }
+.telegraph .tg-name { font-size: 12.5px; font-weight: 900; fill: #fff3d6; }
+.telegraph .tg-score { font-size: 10px; font-weight: 700; fill: #b7bedf; }
+.telegraph .tg-seg.on rect { fill: #ffd166; }
+.telegraph .tg-seg.on.tg-hard rect { fill: #ff6b4a; }
+.telegraph .tg-seg.on text { fill: #1d1b2e; }
+.telegraph .tg-lever { transform-origin: 14px 75px; transform-box: view-box; transition: transform .35s cubic-bezier(.3, 1.6, .5, 1); }
+
+.hero-row { display: flex; align-items: center; gap: 8px; }
+.hero-row .res { margin: 0; }
+.round-btn.mini { width: 40px; height: 40px; padding: 5px; position: relative; }
+.round-btn.mini .dot { position: absolute; top: -3px; right: -3px; }
+.menu-pair .btn { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px 6px; font-size: 17px; }
+.menu-pair .btn small { font-weight: 600; font-size: 12px; opacity: .85; }
+/* Невысокие экраны: меню целиком помещается без прокрутки */
+@media (max-height: 760px) {
+  .panel { gap: 7px; padding: 12px 14px 14px; }
+  .title { font-size: 25px; }
+  .title span { font-size: 35px; }
+  .menu-head .round-btn { width: 44px; height: 44px; padding: 6px; }
+  .telegraph { width: 112px; height: 136px; }
+  .hero-l .dog { max-width: 165px; }
+  .btn.big { padding-top: 12px; padding-bottom: 12px; }
+  .notice { padding: 6px 8px; font-size: 13px; }
+}
+@media (max-height: 620px) {
+  .panel { gap: 5px; padding: 10px 12px 12px; }
+  .title { font-size: 21px; }
+  .title span { font-size: 29px; }
+  .menu-head .round-btn { width: 38px; height: 38px; padding: 5px; }
+  .hero-l .dog { max-width: 125px; }
+  .telegraph { width: 98px; height: 119px; }
+  .round-btn.mini { width: 34px; height: 34px; padding: 4px; }
+  .btn.big { padding-top: 9px; padding-bottom: 9px; font-size: 22px; }
+  .menu-pair .btn { padding: 6px 4px; font-size: 15px; }
+  .notice { font-size: 12px; }
+  .muted { font-size: 11px; }
+}

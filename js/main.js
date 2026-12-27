@@ -272,6 +272,40 @@ function resetHud() {
   setMusicIntensity(0);
 }
 
+// ---------- Машинный телеграф выбора сложности ----------
+// Вид сверху на колесо: латунная шкала с тремя ходами, слева на оси — ручка, которая смотрит на выбранный ход.
+const TG_ANGLE = { easy: -52, normal: 0, hard: 52 };
+function telegraphSVG(cur) {
+  const rows = Object.entries(DIFF);
+  const segH = 40, top = 12;
+  const seg = rows.map(([k, d], i) => {
+    const y = top + i * (segH + 3);
+    return `<g class="tg-seg ${k === cur ? 'on' : ''} tg-${k}" data-diff="${k}">
+      <rect x="44" y="${y}" width="72" height="${segH}" rx="7"/>
+      <text x="80" y="${y + 18}" class="tg-name">${d.name}</text>
+      <text x="80" y="${y + 32}" class="tg-score">очки ×${d.score}</text>
+    </g>`;
+  }).join('');
+  return `<svg class="telegraph" viewBox="0 0 124 150" role="group" aria-label="Сложность">
+    <defs>
+      <linearGradient id="tgBrass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d27a"/><stop offset=".5" stop-color="#d9a441"/><stop offset="1" stop-color="#a8741f"/></linearGradient>
+      <radialGradient id="tgKnob" cx=".35" cy=".35" r=".7"><stop offset="0" stop-color="#ff9a7a"/><stop offset="1" stop-color="#c8341b"/></radialGradient>
+    </defs>
+    <rect x="36" y="4" width="86" height="142" rx="16" fill="url(#tgBrass)" stroke="#1d1b2e" stroke-width="3"/>
+    <rect x="41" y="9" width="78" height="132" rx="11" fill="#1f2440" stroke="#1d1b2e" stroke-width="2"/>
+    ${[1, 2].map(i => `<path d="M44 ${top + i * (segH + 3) - 1.5} H116" stroke="#d9a441" stroke-width="2"/>`).join('')}
+    ${seg}
+    <circle cx="40" cy="12" r="2.6" fill="#7a5216"/><circle cx="40" cy="138" r="2.6" fill="#7a5216"/>
+    <g class="tg-lever" style="transform: rotate(${TG_ANGLE[cur]}deg)">
+      <path d="M14 70 L46 72.5 L46 77.5 L14 80 Z" fill="url(#tgBrass)" stroke="#1d1b2e" stroke-width="2.5" stroke-linejoin="round"/>
+      <rect x="42" y="69" width="9" height="12" rx="3" fill="#1d1b2e"/>
+      <circle cx="47" cy="75" r="4.5" fill="url(#tgKnob)" stroke="#1d1b2e" stroke-width="2"/>
+    </g>
+    <circle cx="14" cy="75" r="11" fill="url(#tgBrass)" stroke="#1d1b2e" stroke-width="3"/>
+    <circle cx="14" cy="75" r="4" fill="#1d1b2e"/>
+  </svg>`;
+}
+
 function showMenu() {
   if (!meta.tutorialSeen) return showWelcome();
   resetHud();
@@ -295,20 +329,25 @@ function showMenu() {
       <button class="round-btn right" id="bHelpMenu" aria-label="Помощь">${ICONS.help}</button>
     </div>
     <div class="act">${isArk() ? 'Акт II · Ковчег' : 'Акт I · Бункер'} · Игра ${meta.current}</div>
-    ${dogSVG(done && save.pure)}
+    <div class="hero">
+      <div class="hero-l">${dogSVG(done && save.pure)}
+        <div class="hero-row">
+          <div class="res"><span>Ресурсы</span><b>${save.res}</b></div>
+          <button class="round-btn mini" id="bWheel" aria-label="Колесо фортуны">${ICONS.wheel}${wheelState().free > 0 ? '<i class="dot"></i>' : ''}</button>
+          <button class="round-btn mini" id="bShop" aria-label="Магазин">${ICONS.shop}</button>
+        </div>
+      </div>
+      ${telegraphSVG(save.diff)}
+    </div>
     ${doneNote}
-    <div class="res"><span>Ресурсы</span><b>${save.res}</b></div>
     <div class="ready"><span>Готовность ${isArk() ? 'ковчега' : 'бункера'}: ${pct}%</span><div class="bar"><i style="width:${pct}%"></i></div></div>
     ${notice}
-    <div class="diff">${Object.entries(DIFF).map(([k, d]) => `<button class="btn small ${save.diff === k ? 'on' : ''}" data-diff="${k}">${d.name}<small>очки ×${d.score}</small></button>`).join('')}</div>
     ${save.diff === 'hard' && save.hardOnly && !done && !isArk() ? '<div class="muted">Пройди весь бункер на «Сложно» — получишь кое-что латунное.</div>' : ''}
     <button class="btn big" id="bPlay">Миссия ${save.mission + 1}</button>
-    ${digUnlocked() ? `<button class="btn dig" id="bDig">Бесконечное рытьё<small>${save.digBest ? 'рекорд ' + save.digBest + ' м' : 'насколько глубоко ты закопаешься?'}</small></button>`
-      : `<button class="btn dig" disabled>🔒 Бесконечное рытьё<small>${digLockText()}</small></button>`}
-    <button class="btn" id="bBunker" ${save.mission === 0 ? 'disabled' : ''}>${save.mission === 0 ? (isArk() ? 'Ковчег' : 'Бункер') + ' — после первой миссии' : 'Строить ' + placeName()}</button>
-    <div class="row eq">
-      <button class="btn small icon-label" id="bWheel">${ICONS.wheel}<span>Колесо${wheelState().free > 0 ? ' <i class="dot"></i>' : ''}<small>${wheelState().free > 0 ? 'бесплатная прокрутка!' : wheelState().ads > 0 ? 'ещё ' + wheelState().ads + ' за рекламу' : 'завтра снова'}</small></span></button>
-      <button class="btn small icon-label" id="bShop">${ICONS.shop}<span>Магазин<small>азот, капсулы</small></span></button>
+    <div class="row eq menu-pair">
+      <button class="btn" id="bBunker" ${save.mission === 0 ? 'disabled' : ''}>${save.mission === 0 ? (isArk() ? 'Ковчег' : 'Бункер') + '<small>после первой миссии</small>' : 'Строить<small>' + placeName() + '</small>'}</button>
+      ${digUnlocked() ? `<button class="btn dig" id="bDig">Рытьё<small>${save.digBest ? 'рекорд ' + save.digBest + ' м' : 'вглубь до упора'}</small></button>`
+        : `<button class="btn dig" disabled>🔒 Рытьё<small>${digLockText()}</small></button>`}
     </div>
     ${gift ? `<div class="notice done">Сегодня в подарок: азот ×${NITRO_DAILY}. Запасы видны на экране миссии.</div>` : ''}
     ${save.best ? `<div class="muted">Рекорд: ${save.best}</div>` : ''}
@@ -316,7 +355,18 @@ function showMenu() {
   `, () => {
     on('#bPlay', showReady);
     on('#bDig', showDigReady);
-    overlay.querySelectorAll('[data-diff]').forEach(b => b.addEventListener('click', () => { save.diff = b.dataset.diff; persist(); showMenu(); }));
+    // Машинный телеграф: ручка проворачивается к выбранной сложности, потом меню обновляется.
+    overlay.querySelectorAll('[data-diff]').forEach(b => b.addEventListener('click', () => {
+      const k = b.dataset.diff;
+      if (k === save.diff) return;
+      const tg = overlay.querySelector('.telegraph');
+      tg.querySelector('.tg-lever').style.transform = `rotate(${TG_ANGLE[k]}deg)`;
+      tg.querySelectorAll('.tg-seg').forEach(s => s.classList.toggle('on', s.dataset.diff === k));
+      sfx('click');
+      save.diff = k;
+      persist();
+      setTimeout(showMenu, 380);
+    }));
     on('#bBunker', showBunker);
     on('#bArk', showArkIntro);
     on('#bWheel', () => showWheel(showMenu));
