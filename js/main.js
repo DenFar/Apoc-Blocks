@@ -306,6 +306,13 @@ function telegraphSVG(cur) {
   </svg>`;
 }
 
+// Строка под телеграфом есть всегда (своя для каждой сложности), чтобы меню не прыгало при переключении.
+function diffHint(k, done) {
+  if (k === 'hard') return save.hardOnly && !done && !isArk() ? 'Пройди весь бункер на «Сложно» — получишь кое-что латунное.' : 'Быстро и зло — для тех, кто не ищет лёгких путей.';
+  if (k === 'easy') return 'Спокойный темп: фигуры медленнее, катаклизмы реже.';
+  return 'Так игра задумана: честный баланс скорости и угроз.';
+}
+
 function showMenu() {
   if (!meta.tutorialSeen) return showWelcome();
   resetHud();
@@ -346,7 +353,7 @@ function showMenu() {
     ${doneNote}
     <div class="ready"><span>Готовность ${isArk() ? 'ковчега' : 'бункера'}: ${pct}%</span><div class="bar"><i style="width:${pct}%"></i></div></div>
     ${notice}
-    <div class="muted brass-hint ${save.diff === 'hard' && save.hardOnly && !done && !isArk() ? '' : 'hidden'}">Пройди весь бункер на «Сложно» — получишь кое-что латунное.</div>
+    <div class="muted diff-hint">${diffHint(save.diff, done)}</div>
     <button class="btn big" id="bPlay">Миссия ${save.mission + 1}</button>
     <div class="row eq menu-pair">
       ${done ? `<button class="btn plaque" id="bBunker">${isArk() ? 'Ковчег' : 'Бункер'} достроен<small>${doneDate}</small></button>`
@@ -370,7 +377,7 @@ function showMenu() {
       save.diff = k;
       persist();
       // Меню не перерисовываем — меняем на месте только то, что зависит от сложности.
-      overlay.querySelector('.brass-hint').classList.toggle('hidden', !(k === 'hard' && save.hardOnly && !done && !isArk()));
+      overlay.querySelector('.diff-hint').textContent = diffHint(k, done);
     }));
     on('#bBunker', showBunker);
     on('#bArk', showArkIntro);

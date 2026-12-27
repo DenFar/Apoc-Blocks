@@ -417,3 +417,5 @@ body:has(#dynDemo:not(.hidden)) #nitroBtn { position: relative; z-index: 36; }
 .stock-row svg { width: 26px; height: 26px; grid-row: span 2; }
 .stock-row b { font-size: 20px; line-height: 1; }
 .stock-row small { font-size: 11px; opacity: .7; }
+
+.diff-hint { min-height: 2.6em; display: flex; align-items: center; justify-content: center; line-height: 1.3; }
