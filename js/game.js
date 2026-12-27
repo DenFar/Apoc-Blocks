@@ -1,5 +1,5 @@
 // Одна партия (миссия): стакан, падающая фигура, очки, катаклизмы.
-import { W, HIDDEN, DIM, DIFF, DYN, DYN_FUSE, DYN_R, DYN_R_BIG, DYN_BIG_CHANCE, DYN_FALL, NITRO_SEC, NITRO_SLOW, NITRO_FADE_STEP, NITRO_MIN_SEC, NITRO_RECOVER_ROWS } from './config.js';
+import { HIDDEN, DIM, DIFF, ICE, ACT2_LEVEL, DYN, DYN_FUSE, DYN_R, DYN_R_BIG, DYN_BIG_CHANCE, DYN_FALL, NITRO_SEC, NITRO_SLOW, NITRO_FADE_STEP, NITRO_MIN_SEC, NITRO_RECOVER_ROWS } from './config.js';
 import * as B from './board.js';
 import { SHAPES, rotateCW, bounds, normalize, Randomizer } from './pieces.js';
 import { CataclysmManager } from './cataclysms.js';
@@ -11,8 +11,9 @@ const LINE_POINTS = [0, 100, 300, 600, 1000, 1500];
 const RELIEF = 0.25, RELIEF_X2 = 0.12; // сколько снимает одна линия (обычная / под ×2)
 
 export class Game {
-  constructor({ mission = 0, modules = {}, sfx = () => {}, onEnd = () => {}, onEvent = () => {}, tutorial = false, diff = 'normal', endless = false, threats = null, digRate = 1 } = {}) {
-    this.mission = mission;
+  constructor({ mission = 0, modules = {}, sfx = () => {}, onEnd = () => {}, onEvent = () => {}, tutorial = false, diff = 'normal', endless = false, threats = null, digRate = 1, act = 1 } = {}) {
+    this.mission = mission; // номер миссии внутри акта (от него зависят угрозы)
+    this.act = act;
     this.threats = threats; // если задан — только эти угрозы (рытьё: только уже встреченные)
     this.digRate = digRate; // метров за ряд в рытье (бур мощнее, когда известно больше угроз)
     this.endless = endless;   // бесконечное рытьё: цели нет, глубина = линии, сложность растёт с глубиной
@@ -29,12 +30,12 @@ export class Game {
     this.sfx = sfx;
     this.onEnd = onEnd;
     this.grid = B.makeGrid();
-    this.rand = new Randomizer(tutorial ? 'small' : 'full');
+    this.rand = new Randomizer(tutorial ? 'small' : act === 2 ? 'ark' : 'full');
     this.anom = null; // гравитационная аномалия: { left, queued, mut }
     this.queue = [this.newItem(), this.newItem(), this.newItem()];
     this.score = 0;
     this.lines = 0;
-    this.target = tutorial ? 2 : endless ? Infinity : Math.min(24, 10 + 2 * mission);
+    this.target = tutorial ? 2 : endless ? Infinity : act === 2 ? Math.min(26, 12 + 2 * mission) : Math.min(24, 10 + 2 * mission);
     this.state = 'play';
     this.time = 0;
     this.fallTimer = 0;
@@ -63,7 +64,10 @@ export class Game {
     this.tut = tutorial ? new Tutorial(this) : null;
   }
 
-  lvl(id) { return this.mods[id] || 0; }
+  // Сложность (скорость, число метеоритов): ковчег стартует злее бункера.
+  get level() { return this.mission + (this.act === 2 ? ACT2_LEVEL : 0); }
+  // Общие угрозы в ковчеге защищают свои постройки: сетку заменяет навес, якорь — гироскоп.
+  lvl(id) { if (this.act === 2) id = { net: 'canopy', anchor: 'gyro' }[id] || id; return this.mods[id] || 0; }
   get multActive() { return this.cat.phase === 'active' || this.time < this.multUntil; }
   freeRows() { return B.freeRows(this.grid); }
 
@@ -77,7 +81,7 @@ export class Game {
     this.paceLines = Math.max(0, this.paceLines - 4);
     this.pressure = Math.max(0, this.pressure - 0.25);
     this.relief = 1;
-    this.addText(W / 2, HIDDEN + 3, 'Передышка', '#8ff0a4');
+    this.addText(DIM.W / 2, HIDDEN + 3, 'Передышка', '#8ff0a4');
   }
 
   // Сколько секунд даст следующая капсула (в рытье — с учётом усталости от цепочки).
@@ -92,7 +96,7 @@ export class Game {
     this.nitro += sec;
     if (this.endless) { this.nitroFatigue = Math.min((NITRO_SEC - NITRO_MIN_SEC) / NITRO_FADE_STEP, this.nitroFatigue + 1); this.nitroRows = 0; }
     this.sfx('nitro');
-    this.addText(W / 2, DIM.HT - DIM.H + 2, this.endless ? `Азот +${sec} с` : 'Азот! Падение медленнее', '#9fe8ff');
+    this.addText(DIM.W / 2, DIM.HT - DIM.H + 2, this.endless ? `Азот +${sec} с` : 'Азот! Падение медленнее', '#9fe8ff');
     return true;
   }
 
@@ -103,12 +107,12 @@ export class Game {
     if (!this.canDynamite()) return false;
     // Целится в самую высокую кучу, но с разбросом в колонку — хаотично, но почти всегда по делу.
     let top = DIM.HT, best = [];
-    for (let x = 0; x < W; x++) {
+    for (let x = 0; x < DIM.W; x++) {
       let y = HIDDEN;
       while (y < DIM.HT && !this.grid[y][x]) y++;
       if (y < top) { top = y; best = [x]; } else if (y === top) best.push(x);
     }
-    const x = Math.max(0, Math.min(W - 1, best[Math.floor(Math.random() * best.length)] + Math.floor(Math.random() * 3) - 1));
+    const x = Math.max(0, Math.min(DIM.W - 1, best[Math.floor(Math.random() * best.length)] + Math.floor(Math.random() * 3) - 1));
     this.dyn = { x, y: 0, state: 'fall', fuse: DYN_FUSE, tick: DYN_FUSE };
     this.sfx('fuse');
     return true;
@@ -139,8 +143,8 @@ export class Game {
     } else {
       // Землетрясение, гравитация и выброс снизу двигают клетки — ищем, где шашка теперь.
       let found = null;
-      for (let y = 0; y < DIM.HT && !found; y++) for (let x = 0; x < W; x++) if (this.grid[y][x] === DYN) { found = [x, y]; break; }
-      if (!found) { this.dyn = null; this.addText(W / 2, HIDDEN + 2, 'Фитиль погас', '#cfd3dc'); return; }
+      for (let y = 0; y < DIM.HT && !found; y++) for (let x = 0; x < DIM.W; x++) if (this.grid[y][x] === DYN) { found = [x, y]; break; }
+      if (!found) { this.dyn = null; this.addText(DIM.W / 2, HIDDEN + 2, 'Фитиль погас', '#cfd3dc'); return; }
       [d.x, d.y] = found;
     }
     if (d.fuse <= 0) this.explode(d.x, Math.floor(d.y));
@@ -152,7 +156,7 @@ export class Game {
     for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
       if (dx * dx + dy * dy > R * R) continue;
       const cx = x + dx, cy = y + dy;
-      if (cx < 0 || cx >= W || cy < 0 || cy >= DIM.HT || !this.grid[cy][cx]) continue;
+      if (cx < 0 || cx >= DIM.W || cy < 0 || cy >= DIM.HT || !this.grid[cy][cx]) continue;
       this.burst(cx + 0.5, cy + 0.5, this.grid[cy][cx], 5);
       this.grid[cy][cx] = 0;
       n++;
@@ -162,7 +166,7 @@ export class Game {
       this.particles.push({ x: x + 0.5, y: y + 0.5, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2, life, max: life, color: ['#ffd166', '#ff8a3d', '#ff5a32', '#fff3b0'][i % 4], size: 0.12 + Math.random() * 0.2 });
     }
     this.flashes.push({ x, y, life: 0.6, color: '#ffb347', r: R + 0.5 });
-    if (big) { this.addText(W / 2, Math.max(HIDDEN + 1, y - 1), 'Мощно рвануло!', '#ff8a3d'); this.shake = 1.1; }
+    if (big) { this.addText(DIM.W / 2, Math.max(HIDDEN + 1, y - 1), 'Мощно рвануло!', '#ff8a3d'); this.shake = 1.1; }
     this.dyn = null;
     if (!big) this.shake = 0.8;
     this.sfx('boom');
@@ -182,7 +186,7 @@ export class Game {
   fallInterval() {
     if (this.isTutorial) return this.softDrop ? 45 : 900;
     const [start, perLine, perMission, min] = this.d.fall;
-    const byProgress = Math.max(min, start - this.paceLines * perLine - this.mission * perMission);
+    const byProgress = Math.max(min, start - this.paceLines * perLine - this.level * perMission);
     // Азот замедляет только падение: сдвиги вбок и метеориты не трогает.
     const base = Math.max(140, byProgress * (1 - this.d.speedup * this.pressure)) * (this.nitro > 0 ? NITRO_SLOW : 1) * (1 + 0.3 * this.relief);
     return this.softDrop ? Math.min(base, 45) : base;
@@ -217,7 +221,7 @@ export class Game {
     this.queue.push(nxt);
     const cells = item.cells.map(c => [...c]);
     const b = bounds(cells);
-    this.piece = { key: item.key, cells, color: SHAPES[item.key].color, x: Math.floor((W - b.w) / 2), y: HIDDEN - b.h + 1, rot: item.rot, morph: 0, morphAt: 0 };
+    this.piece = { key: item.key, cells, color: SHAPES[item.key].color, x: Math.floor((DIM.W - b.w) / 2), y: HIDDEN - b.h + 1, rot: item.rot, morph: 0, morphAt: 0 };
     if (item.anom && this.anom) {
       this.anom.left--;
       this.anom.queued--;
@@ -323,7 +327,7 @@ export class Game {
   finishClear() {
     const rows = this.clearRows, n = rows.length;
     const dynHit = this.dyn && this.dyn.state === 'set' && rows.includes(Math.floor(this.dyn.y)) ? [this.dyn.x, Math.floor(this.dyn.y)] : null;
-    for (const r of rows) for (let x = 0; x < W; x++) this.burst(x + 0.5, r + 0.5, this.grid[r][x], 3);
+    for (const r of rows) for (let x = 0; x < DIM.W; x++) this.burst(x + 0.5, r + 0.5, this.grid[r][x], 3);
     B.removeRows(this.grid, rows);
     const mult = this.multActive ? 2 : 1;
     const pts = this.addScore(LINE_POINTS[Math.min(n, 5)] * mult);
@@ -331,10 +335,10 @@ export class Game {
     this.paceLines += n;
     this.pressure = Math.max(0, this.pressure - n * (mult > 1 ? RELIEF_X2 : RELIEF));
     const cy = rows.reduce((a, b) => a + b, 0) / n + 0.5;
-    this.addText(W / 2, cy, (mult > 1 ? '×2  ' : '') + '+' + pts, mult > 1 ? '#ffcf33' : '#ffffff');
+    this.addText(DIM.W / 2, cy, (mult > 1 ? '×2  ' : '') + '+' + pts, mult > 1 ? '#ffcf33' : '#ffffff');
     this.clearRows = null;
     this.state = 'play';
-    if (dynHit) { this.dyn.fuse = 0; this.dyn.state = 'gone'; this.explode(dynHit[0], dynHit[1]); this.addText(W / 2, dynHit[1], 'Сдетонировал!', '#ffd166'); }
+    if (dynHit) { this.dyn.fuse = 0; this.dyn.state = 'gone'; this.explode(dynHit[0], dynHit[1]); this.addText(DIM.W / 2, dynHit[1], 'Сдетонировал!', '#ffd166'); }
     this.tut?.event('line', n);
     if (this.endless && this.nitro <= 0 && this.nitroFatigue > 0) {
       this.nitroRows += n;
@@ -363,7 +367,7 @@ export class Game {
     if (this.tut) { // в обучении проиграть нельзя
       for (const row of this.grid) row.fill(0);
       this.state = 'play';
-      this.addText(W / 2, HIDDEN + DIM.H / 2, 'Не страшно, ещё раз!', '#7fdcff');
+      this.addText(DIM.W / 2, HIDDEN + DIM.H / 2, 'Не страшно, ещё раз!', '#7fdcff');
       this.piece = null;
       this.spawn();
       return;
@@ -384,7 +388,7 @@ export class Game {
     this.state = 'play';
     this.piece = null;
     this.spawn();
-    this.addText(W / 2, HIDDEN + DIM.H / 2, 'Время отмотано!', '#7fdcff');
+    this.addText(DIM.W / 2, HIDDEN + DIM.H / 2, 'Время отмотано!', '#7fdcff');
   }
 
   // Если катаклизм загнал клетки стакана внутрь падающей фигуры — фигура их раздавливает.
@@ -405,7 +409,7 @@ export class Game {
     const p = this.piece;
     const abs = p.cells.map(([cx, cy]) => [p.x + cx, p.y + cy]);
     const key = c => c[0] + ',' + c[1];
-    const free = ([x, y]) => x >= 0 && x < W && y < DIM.HT && (y < 0 || !this.grid[y][x]);
+    const free = ([x, y]) => x >= 0 && x < DIM.W && y < DIM.HT && (y < 0 || !this.grid[y][x]);
     const connected = cells => {
       const set = new Set(cells.map(key)), seen = new Set([key(cells[0])]), st = [cells[0]];
       while (st.length) {

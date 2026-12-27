@@ -133,6 +133,17 @@ export function sfx(name) {
     case 'alarm': tone(660, 0.18, 'square', 0.06); tone(880, 0.18, 'square', 0.06, null, 0.2); tone(660, 0.18, 'square', 0.06, null, 0.4); break;
     case 'rumbleWarn': noise(3.2, 0.35, 'lowpass', 60, 0, 140, 2.5); break;
     case 'quake': noise(2.3, 0.6, 'lowpass', 160, 0, 60, 0.05); tone(45, 2.0, 'sine', 0.3, 30); break;
+    case 'drip': tone(900 + r() * 500, 0.06, 'sine', 0.12, 300); break;
+    case 'splash': noise(1.6, 0.35, 'lowpass', 500, 0, 1600, 0.2); tone(120, 0.5, 'sine', 0.12, 60); break;
+    case 'wash': noise(1.2, 0.45, 'bandpass', 900, 0, 300, 0.05); break;
+    case 'windWarn': noise(2.5, 0.18, 'bandpass', 500, 0, 1400, 0.6); break;
+    case 'storm': noise(3, 0.25, 'bandpass', 700, 0, 1800, 0.3); tone(70, 1.5, 'sine', 0.12, 50); break;
+    case 'gust': noise(0.45, 0.25, 'bandpass', 1200, 0, 500, 0.05); break;
+    case 'frost': tone(2400 + r() * 1200, 0.05, 'triangle', 0.06, 1800); break;
+    case 'freeze': noise(0.7, 0.3, 'highpass', 3000, 0, 6000, 0.01); tone(1600, 0.4, 'triangle', 0.08, 3200); break;
+    case 'melt': tone(500, 0.35, 'sine', 0.12, 200); tone(700, 0.25, 'sine', 0.08, 300, 0.1); break;
+    case 'waveWarn': noise(4, 0.3, 'lowpass', 200, 0, 700, 1.5); break;
+    case 'wave': noise(1.8, 0.7, 'lowpass', 1200, 0, 200, 0.05); tone(55, 1.4, 'sine', 0.3, 30); break;
     case 'bubble': tone(110 + r() * 160, 0.09, 'sine', 0.14, 260 + r() * 200); break;
     case 'lava': noise(1.5, 0.25, 'lowpass', 300, 0, 900, 0.4); break;
     case 'burn': noise(0.9, 0.4, 'bandpass', 600, 0, 2500, 0.02); tone(80, 0.6, 'sawtooth', 0.12, 40); break;

@@ -1,6 +1,6 @@
 // Катаклизмы акта I. У каждого: предупреждение (warn, сек) → активная фаза.
 // Во время активной фазы и 4 секунды после неё очки за линии удваиваются.
-import { W, HIDDEN, GARBAGE, METEOR, DIM } from './config.js';
+import { HIDDEN, GARBAGE, METEOR, DIM, ICE, DYN } from './config.js';
 import * as B from './board.js';
 
 export const CAT_INFO = {
@@ -10,16 +10,28 @@ export const CAT_INFO = {
   magma:     { name: 'Магма',             color: '#ff4d1f', icon: 'magma',     hint: 'Затопит низ, потом сожжёт ряды без очков' },
   garbage:   { name: 'Выброс снизу',      color: '#a8adb8', icon: 'garbage',   hint: 'Снизу поднимутся мусорные ряды' },
   anomaly:   { name: 'Гравитационная аномалия', color: '#b388ff', icon: 'anomaly', hint: 'Фигуры вылетают как попало и перестраиваются на лету' },
+  // Акт II — ковчег
+  flood:     { name: 'Потоп',             color: '#4fb3d9', icon: 'flood',     hint: 'Мутная вода скроет низ, потом смоет ряды без очков' },
+  storm:     { name: 'Шторм',             color: '#9fb8c8', icon: 'storm',     hint: 'Ветер будет сносить фигуру вбок' },
+  ice:       { name: 'Ледниковый период', color: '#bfefff', icon: 'ice',       hint: 'Часть клеток замёрзнет: ряд со льдом не сгорит, пока лёд не растает' },
+  tsunami:   { name: 'Цунами',            color: '#2d8cff', icon: 'tsunami',   hint: 'Волна перевернёт ковчег вверх дном' },
 };
 
 // Миссия 1: землетрясение и радиация, дальше по одной новой угрозе за миссию.
 // С какой миссии (индекс с нуля) встречается угроза. Новая — раз в две миссии, чтобы успевать строить защиту.
-export const UNLOCK_AT = { quake: 0, radiation: 5, meteors: 10, magma: 15, garbage: 20, anomaly: 25 };
+// Номер миссии считается внутри акта. В ковчег переходят метеоритный дождь и аномалия, остальное — новое.
+export const ACT_UNLOCK = {
+  1: { quake: 0, radiation: 5, meteors: 10, magma: 15, garbage: 20, anomaly: 25 },
+  2: { flood: 0, storm: 5, meteors: 10, ice: 15, tsunami: 20, anomaly: 25 },
+};
+export const UNLOCK_AT = ACT_UNLOCK[1];
 export const UNLOCK = Object.keys(UNLOCK_AT);
-export const availableFor = m => UNLOCK.filter(k => UNLOCK_AT[k] <= m);
-export const newThreatFor = m => (m > 0 && UNLOCK.find(k => UNLOCK_AT[k] === m)) || null;
+const tbl = act => ACT_UNLOCK[act] || UNLOCK_AT;
+export const availableFor = (m, act = 1) => Object.keys(tbl(act)).filter(k => tbl(act)[k] <= m);
+// Первая угроза акта не считается «новой» в меню: о ней говорит отдельная плашка.
+export const newThreatFor = (m, act = 1) => (m > 0 && Object.keys(tbl(act)).find(k => tbl(act)[k] === m)) || null;
 // Через сколько миссий следующая новая угроза (null — все уже известны).
-export const nextThreatIn = m => { const n = UNLOCK.map(k => UNLOCK_AT[k]).filter(i => i > m); return n.length ? Math.min(...n) - m : null; };
+export const nextThreatIn = (m, act = 1) => { const n = Object.values(tbl(act)).filter(i => i > m); return n.length ? Math.min(...n) - m : null; };
 // Миссия, с которой видны все угрозы акта (для бесконечного режима).
 export const LAST_UNLOCK = Math.max(...Object.values(UNLOCK_AT));
 
@@ -32,7 +44,7 @@ function quakeShift(g, nrows) {
   for (let y = HIDDEN; y < DIM.HT; y++) if (g.grid[y].some(v => v)) cand.push(y);
   for (const r of shuffle(cand).slice(0, nrows)) {
     const dir = Math.random() < 0.5 ? -1 : 1;
-    const edge = dir < 0 ? 0 : W - 1;
+    const edge = dir < 0 ? 0 : DIM.W - 1;
     if (g.grid[r][edge]) g.burst(edge + 0.5, r + 0.5, g.grid[r][edge], 5);
     B.shiftRow(g.grid, r, dir);
   }
@@ -53,7 +65,7 @@ function zap(g, d) {
   }
   const collect = from => {
     const out = [];
-    for (let y = from; y < DIM.HT; y++) for (let x = 0; x < W; x++) if (g.grid[y][x]) out.push([x, y]);
+    for (let y = from; y < DIM.HT; y++) for (let x = 0; x < DIM.W; x++) if (g.grid[y][x]) out.push([x, y]);
     return out;
   };
   let cells = collect(HIDDEN + Math.floor(DIM.H / 2)); // по задумке бьёт по нижней части
@@ -95,7 +107,137 @@ function landMeteor(g, mt) {
   mt.state = 'done';
 }
 
+// Лёд: замораживаем верхние клетки куч — так он мешает собирать именно там, где игрок строит.
+function freeze(g, n) {
+  const top = [];
+  for (let x = 0; x < DIM.W; x++) for (let y = HIDDEN; y < DIM.HT; y++) {
+    const v = g.grid[y][x];
+    if (!v) continue;
+    if (v < ICE && v !== DYN) top.push([x, y]);
+    break;
+  }
+  const more = [];
+  for (let y = HIDDEN; y < DIM.HT; y++) for (let x = 0; x < DIM.W; x++) { const v = g.grid[y][x]; if (v && v < ICE && v !== DYN) more.push([x, y]); }
+  const cells = [...shuffle(top), ...shuffle(more.filter(c => !top.some(t => t[0] === c[0] && t[1] === c[1])))].slice(0, n);
+  for (const [x, y] of cells) {
+    g.grid[y][x] += ICE;
+    g.burst(x + 0.5, y + 0.5, '#e6fbff', 4);
+  }
+  return cells.length;
+}
+function thaw(g) {
+  let n = 0;
+  for (let y = 0; y < DIM.HT; y++) for (let x = 0; x < DIM.W; x++) if (g.grid[y][x] >= ICE) { g.grid[y][x] -= ICE; g.burst(x + 0.5, y + 0.5, '#9fe8ff', 3); n++; }
+  return n;
+}
+
 const DEFS = {
+  flood: { // как магма, но вслепую: под мутной водой стакана не видно
+    warn: 4,
+    safe: f => f >= 4,
+    warnUpdate(g, m, dt) { if (Math.random() < 3 * dt) g.sfx('drip'); },
+    begin(g, m) {
+      const l = g.lvl('pumps');
+      m.data.rows = Math.min(4, [3, 3, 2, 2][l] + (m.boost ? 1 : 0));
+      m.data.hold = [9, 8, 7, 5][l];
+      m.data.burnT = null;
+      g.sfx('splash');
+    },
+    update(g, m, dt) {
+      const d = m.data;
+      if (d.burnT === null) {
+        m.flood = d.rows * Math.min(1, d.t / 2);
+        if (Math.random() < 1.5 * dt) g.sfx('drip');
+        if (d.t >= 2 + d.hold) {
+          for (let y = DIM.HT - d.rows; y < DIM.HT; y++) for (let x = 0; x < DIM.W; x++) if (g.grid[y][x]) g.burst(x + 0.5, y + 0.5, '#7fd0ff', 3);
+          B.removeBottom(g.grid, d.rows);
+          if (g.dyn && g.dyn.state === 'set' && g.dyn.y >= DIM.HT - d.rows) g.dyn = null; // шашку смыло
+          g.sfx('wash');
+          g.addText(DIM.W / 2, DIM.HT - d.rows - 0.5, 'Смыло рядов: ' + d.rows, '#9fe8ff');
+          g.shake = Math.max(g.shake, 0.3);
+          d.burnT = d.t;
+        }
+        return false;
+      }
+      m.flood = d.rows * Math.max(0, 1 - (d.t - d.burnT) / 0.9);
+      return m.flood <= 0;
+    },
+  },
+
+  storm: { // ветер толкает падающую фигуру вбок
+    warn: 3.5,
+    safe: () => true,
+    warnStart(g, m) { m.wind = Math.random() < 0.5 ? -1 : 1; m.windPow = 0.4; g.sfx('windWarn'); },
+    warnUpdate(g, m) { m.windPow = 0.4; },
+    begin(g, m) {
+      const l = g.lvl('keel');
+      m.data.dur = [8, 7, 6, 5][l] + (m.boost ? 2 : 0);
+      m.data.every = [0.8, 1, 1.2, 1.5][l] / (m.boost ? 1.25 : 1);
+      m.data.next = 0.3;
+      m.windPow = 1;
+      g.sfx('storm');
+    },
+    update(g, m, dt) {
+      const d = m.data, p = g.piece;
+      d.next -= dt;
+      if (d.next <= 0) {
+        d.next = d.every * (0.8 + Math.random() * 0.4);
+        if (d.t > d.dur / 2 && Math.random() < 0.3) m.wind = -m.wind; // ветер меняется
+        if (p && !p.morph && !B.collides(g.grid, p.cells, p.x + m.wind, p.y)) { p.x += m.wind; g.sfx('gust'); }
+      }
+      g.shake = Math.max(g.shake, 0.05);
+      return d.t >= d.dur;
+    },
+    finish(g, m) { m.wind = 0; m.windPow = 0; },
+  },
+
+  ice: {
+    warn: 4,
+    safe: f => f >= 3,
+    warnUpdate(g, m, dt) { if (Math.random() < 2 * dt) g.sfx('frost'); },
+    begin(g, m) {
+      const l = g.lvl('boiler');
+      m.data.thaw = [10, 8, 7, 5][l];
+      const n = freeze(g, [9, 7, 5, 4][l] + (m.boost ? 3 : 0));
+      if (n) { g.sfx('freeze'); g.addText(DIM.W / 2, HIDDEN + 2, 'Заморозило клеток: ' + n, '#dff7ff'); }
+      else m.data.thaw = 0.3;
+    },
+    update(g, m) {
+      if (m.data.t < m.data.thaw) return false;
+      if (thaw(g)) { g.sfx('melt'); g.addText(DIM.W / 2, HIDDEN + 2, 'Оттепель', '#9fe8ff'); }
+      g.pendingLineCheck = true; // ряды, ждавшие оттепели, сгорают сразу
+      return true;
+    },
+  },
+
+  tsunami: { // волна переворачивает стакан вверх дном
+    warn: 4.5,
+    safe: () => true,
+    warnStart(g) { g.sfx('waveWarn'); },
+    warnUpdate(g, m) { g.shake = Math.max(g.shake, 0.05 + 0.1 * (1 - m.t / 4.5)); },
+    begin(g, m) {
+      const l = g.lvl('ballast');
+      m.data.roll = Math.random() < [0, 0.4, 0.65, 0.85][l] - (m.boost ? 0.2 : 0); // балласт: вместо переворота только крен
+      m.data.done = false;
+      g.sfx('wave');
+    },
+    update(g, m) {
+      const d = m.data;
+      m.wave = Math.min(1, d.t / 1.6);
+      if (!d.done && d.t >= 0.7) {
+        d.done = true;
+        if (d.roll) { B.flipHorizontal(g.grid); g.addText(DIM.W / 2, HIDDEN + 2, 'Устояли — только накренило', '#bfe6ff'); }
+        else { B.flipVertical(g.grid); g.addText(DIM.W / 2, HIDDEN + 2, 'Перевернуло!', '#7fc8ff'); }
+        g.shake = Math.max(g.shake, d.roll ? 0.5 : 0.9);
+        if (B.chunkGravity(g.grid)) g.sfx('thud');
+        g.fixOverlap();
+        g.pendingLineCheck = true;
+      }
+      return d.t >= 1.7;
+    },
+    finish(g, m) { m.wave = 0; },
+  },
+
   anomaly: {
     warn: 3.5,
     safe: () => true,
@@ -180,12 +322,12 @@ const DEFS = {
         m.magma = d.rows * Math.min(1, d.t / 1.5);
         if (Math.random() < 2.5 * dt) g.sfx('bubble');
         if (d.t >= 1.5 + d.hold) {
-          for (let y = DIM.HT - d.rows; y < DIM.HT; y++) for (let x = 0; x < W; x++) {
+          for (let y = DIM.HT - d.rows; y < DIM.HT; y++) for (let x = 0; x < DIM.W; x++) {
             if (g.grid[y][x]) g.burst(x + 0.5, y + 0.5, '#ffb02e', 3);
           }
           B.removeBottom(g.grid, d.rows);
           g.sfx('burn');
-          g.addText(W / 2, DIM.HT - d.rows - 0.5, 'Сгорело рядов: ' + d.rows, '#ff9a5c');
+          g.addText(DIM.W / 2, DIM.HT - d.rows - 0.5, 'Сгорело рядов: ' + d.rows, '#ff9a5c');
           g.shake = Math.max(g.shake, 0.4);
           d.burnT = d.t;
         }
@@ -204,7 +346,7 @@ const DEFS = {
       const l = g.lvl('drain');
       m.data.n = [2, 2, 1, 1][l] + (m.boost ? 1 : 0);
       m.data.done = 0;
-      m.data.gap = rint(W);
+      m.data.gap = rint(DIM.W);
     },
     update(g, m) {
       const d = m.data;
@@ -227,14 +369,14 @@ const DEFS = {
     safe: f => f >= 4,
     warnStart(g, m) {
       const l = g.lvl('net');
-      const n = Math.min(6, [3, 2, 2, 1][l] + Math.floor(g.mission / 3) + (m.boost ? 1 : 0));
+      const n = Math.min(g.act === 2 ? 8 : 6, [3, 2, 2, 1][l] + Math.floor(g.level / 3) + (m.boost ? 1 : 0));
       const shapes = [[[0, 0]], [[0, 0], [1, 0]], [[0, 0], [0, 1]], [[0, 0], [1, 0], [2, 0]], [[0, 0], [0, 1], [1, 1]], [[0, 0], [1, 0], [0, 1]]];
       m.meteors = [];
       const cols = new Set();
       for (let i = 0; i < n; i++) {
         const cells = pick(shapes);
         const w = Math.max(...cells.map(c => c[0])) + 1;
-        const x = rint(W - w + 1);
+        const x = rint(DIM.W - w + 1);
         cells.forEach(([cx]) => cols.add(x + cx));
         m.meteors.push({ cells, x, y: -3, fy: -3, delay: i * 0.4, state: 'wait' });
       }
@@ -282,7 +424,7 @@ export class CataclysmManager {
     this.reset();
     this.base = g.d.first + (g.mission === 0 ? 4 : 0); // первый катаклизм — зависит от сложности; в первой миссии чуть позже
     // Новая угроза этой миссии встретится минимум дважды подряд, чтобы игрок успел её понять.
-    this.introId = g.isTutorial || g.endless ? null : UNLOCK.find(k => UNLOCK_AT[k] === g.mission) || null;
+    this.introId = g.isTutorial || g.endless ? null : Object.keys(tbl(g.act)).find(k => tbl(g.act)[k] === g.mission) || null;
     this.introLeft = this.introId ? 2 : 0;
   }
 
@@ -296,11 +438,15 @@ export class CataclysmManager {
     this.t = 0;
     this.data = {};
     this.magma = 0;
+    this.flood = 0;
+    this.wind = 0;
+    this.windPow = 0;
+    this.wave = 0;
     this.meteors = [];
     this.marks = [];
   }
 
-  interval() { return (Math.max(11, 22 - this.g.mission * 1.2) + Math.random() * 5) * this.g.d.interval * (this.g.mission === 0 ? 1.2 : 1); }
+  interval() { return (Math.max(11, 22 - this.g.level * 1.2) + Math.random() * 5) * this.g.d.interval * (this.g.mission === 0 ? 1.2 : 1); }
 
   // Пауза до следующего катаклизма сжимается к 8 с по мере роста тревоги.
   threshold() { const gap = this.g.d.gap; return gap + Math.max(0, this.base - gap) * (1 - this.g.pressure); }
@@ -329,7 +475,7 @@ export class CataclysmManager {
     let id = forced;
     if (!id && this.introLeft > 0 && DEFS[this.introId].safe(free)) id = this.introId;
     if (!id) {
-      const safe = (this.g.threats || availableFor(this.g.mission)).filter(k => DEFS[k].safe(free));
+      const safe = (this.g.threats || availableFor(this.g.mission, this.g.act)).filter(k => DEFS[k].safe(free));
       if (!safe.length) { this.wait = Math.max(0, this.threshold() - 3); return; } // стакан почти полон — не добиваем игрока
       const fresh = safe.filter(k => k !== this.last); // не повторяем подряд, если есть из чего выбрать
       id = pick(fresh.length ? fresh : safe);
@@ -357,6 +503,10 @@ export class CataclysmManager {
     this.cur = null;
     this.curId = null;
     this.magma = 0;
+    this.flood = 0;
+    this.wind = 0;
+    this.windPow = 0;
+    this.wave = 0;
     this.marks = [];
     this.wait = 0;
     this.base = this.introLeft > 0 ? 10 + Math.random() * 3 : this.interval();

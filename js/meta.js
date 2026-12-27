@@ -22,10 +22,23 @@ export const MODULES = [
   { id: 'anchor', threats: ['anomaly'], name: 'Гравитационный якорь',   desc: 'Аномалия короче, фигуры реже перестраиваются', icon: 'anomaly' },
 ];
 export const COSTS = [600, 1500, 3000];
+
+// Акт II. Метеоритный дождь и аномалия остались, но защищают от них уже постройки ковчега.
+export const ARK_MODULES = [
+  { id: 'pumps',   threats: ['flood'],   name: 'Трюмные помпы',      desc: 'Потоп мельче и короче',                       icon: 'flood' },
+  { id: 'keel',    threats: ['storm'],   name: 'Тяжёлый киль',       desc: 'Шторм короче, порывы реже',                   icon: 'storm' },
+  { id: 'canopy',  threats: ['meteors'], name: 'Стальной навес',     desc: 'Меньше метеоритов',                           icon: 'meteor' },
+  { id: 'boiler',  threats: ['ice'],     name: 'Котельная',          desc: 'Замерзает меньше клеток, лёд тает быстрее',   icon: 'ice' },
+  { id: 'ballast', threats: ['tsunami'], name: 'Балластные цистерны', desc: 'Цунами чаще только кренит, а не переворачивает', icon: 'tsunami' },
+  { id: 'gyro',    threats: ['anomaly'], name: 'Гироскоп',           desc: 'Аномалия короче, фигуры реже перестраиваются', icon: 'anomaly' },
+];
+export const ARK_COSTS = [800, 2000, 4000];
+export const modulesFor = act => (act === 2 ? ARK_MODULES : MODULES);
+export const costsFor = act => (act === 2 ? ARK_COSTS : COSTS);
 export const MAX_LVL = 3;
 
 export function defaults() {
-  return { res: 0, mission: 0, modules: { shield: 0, stab: 0, drain: 0, net: 0, anchor: 0 }, best: 0, pure: true, tutorialRewarded: false, diff: 'normal', hardOnly: true, nitro: 0, nitroDay: '', nitroAds: 0, nitroUsed: 0, capsulesUsed: 0, ach: [], diffsUsed: [], damaged: null, lossStreak: 0, capsules: 0, dynamite: 0, dynGift: false, dynUsed: 0, seen: [], met: [], digBest: 0, digTotal: 0 };
+  return { act: 1, bunker: null, res: 0, mission: 0, modules: { shield: 0, stab: 0, drain: 0, net: 0, anchor: 0 }, best: 0, pure: true, tutorialRewarded: false, diff: 'normal', hardOnly: true, nitro: 0, nitroDay: '', nitroAds: 0, nitroUsed: 0, capsulesUsed: 0, ach: [], diffsUsed: [], damaged: null, lossStreak: 0, capsules: 0, dynamite: 0, dynGift: false, dynUsed: 0, seen: [], met: [], digBest: 0, digTotal: 0 };
 }
 
 function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
@@ -56,12 +69,30 @@ export function loadSlot(n) {
   const d = defaults();
   if (s.hardOnly === undefined) s.hardOnly = !s.mission; // старые сохранения: миссии до сложности не в счёт
   if (!s.diffsUsed) s.diffsUsed = s.mission ? ['?'] : []; // старые миссии — сложность неизвестна
-  return { ...d, ...s, modules: { ...d.modules, ...(s.modules || {}) } };
+  return { ...d, ...s, modules: (s.act || 1) >= 2 ? { ...(s.modules || {}) } : { ...d.modules, ...(s.modules || {}) } };
 }
 export function saveSlot(n, s) { s.updated = Date.now(); s.v = SAVE_VERSION; write(slotKey(n), s); }
 export function clearSlot(n) { try { localStorage.removeItem(slotKey(n)); } catch (e) { /* хранилище недоступно */ } }
 
+// Готовность текущего акта (бункера или ковчега).
 export function readiness(s) {
-  const sum = MODULES.reduce((a, m) => a + s.modules[m.id], 0);
-  return sum / (MODULES.length * MAX_LVL);
+  const list = modulesFor(s.act || 1);
+  const sum = list.reduce((a, m) => a + (s.modules[m.id] || 0), 0);
+  return sum / (list.length * MAX_LVL);
 }
+export const bunkerDone = s => (s.act || 1) >= 2 || readiness(s) >= 1;
+
+// Переход в акт II: прогресс бункера уходит в архив (он нужен рытью и истории), ковчег начинается с нуля.
+// Ресурсы, запасы, ачивки и рекорды остаются при игроке.
+export function startArk(s) {
+  if ((s.act || 1) >= 2) return;
+  s.bunker = { mission: s.mission, modules: { ...s.modules }, met: [...(s.met || [])] };
+  s.act = 2;
+  s.mission = 0;
+  s.modules = Object.fromEntries(ARK_MODULES.map(m => [m.id, 0]));
+  s.met = [];
+  s.damaged = null;
+  s.lossStreak = 0;
+}
+// Бункерная часть сохранения — для рытья: в акте II она лежит в архиве.
+export const bunkerOf = s => ((s.act || 1) >= 2 && s.bunker ? s.bunker : s);

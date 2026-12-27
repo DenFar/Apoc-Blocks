@@ -1,14 +1,19 @@
-// Общие константы. Стакан акта I: 10×10 видимых рядов + 2 скрытых сверху для появления фигур.
-export const W = 10;
+// Общие константы. Над видимыми рядами — 2 скрытых для появления фигур.
 export const HIDDEN = 2;
-// Высота стакана меняется по режиму (бункер — 10 рядов, бесконечное рытьё — 12), поэтому живёт в объекте.
-export const DIM = { H: 10, HT: 10 + HIDDEN };
+// Размер стакана меняется по режиму (бункер 10×10, рытьё 10×12, ковчег 14×12), поэтому живёт в объекте.
+export const DIM = { W: 10, H: 10, HT: 10 + HIDDEN };
 export function setRows(h) { DIM.H = h; DIM.HT = h + HIDDEN; }
+export function setDims(w, h) { DIM.W = w; setRows(h); }
 
 // Индексы цветов клеток. 0 — пусто.
 export const GARBAGE = 8;
 export const METEOR = 9;
 export const DYN = 10; // шашка динамита, лежащая в стакане
+// Лёд (акт II): замёрзшая клетка хранится как ICE + её цвет. Ряд со льдом не сгорает, пока лёд не растает.
+export const ICE = 20;
+export const baseColor = v => (v >= ICE ? v - ICE : v);
+// Акт II: на сколько «уровней» сложности ковчег злее бункера с самого начала (скорость падения и т.п.).
+export const ACT2_LEVEL = 6;
 export const COLORS = [
   null,
   '#ff6b6b', // 1 коралловый

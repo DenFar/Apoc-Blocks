@@ -5,8 +5,8 @@ import { initAudio, resumeAudio, setAudioSettings, setMusicMode, setMusicIntensi
 import { bindInput } from './input.js';
 import * as M from './meta.js';
 import { CAT_INFO, availableFor, newThreatFor, nextThreatIn, UNLOCK } from './cataclysms.js';
-import { ICONS, dogSVG, dogSuitSVG, dogFrozenSVG, dogPortalSVG, dogStairsSVG, dogDigSVG, dogTntSVG } from './icons.js';
-import { setRows, FORCED_AD, DIFF, NITRO_DAILY, NITRO_AD, NITRO_AD_PER_DAY, NITRO_PACK, LOSS_RES_SHARE, LOSS_GRACE_STREAK, WHEEL, WHEEL_FREE, WHEEL_ADS, CAPSULE_PACK, DYN_PACK, DIM } from './config.js';
+import { ICONS, dogSVG, dogSuitSVG, dogFrozenSVG, dogPortalSVG, dogStairsSVG, dogDigSVG, dogTntSVG, dogSailorSVG } from './icons.js';
+import { setRows, setDims, FORCED_AD, DIFF, NITRO_DAILY, NITRO_AD, NITRO_AD_PER_DAY, NITRO_PACK, LOSS_RES_SHARE, LOSS_GRACE_STREAK, WHEEL, WHEEL_FREE, WHEEL_ADS, CAPSULE_PACK, DYN_PACK, DIM } from './config.js';
 
 const $ = s => document.querySelector(s);
 const DEBUG = new URLSearchParams(location.search).has('debug');
@@ -202,11 +202,24 @@ function hide() { overlay.classList.add('hidden'); overlay.innerHTML = ''; }
 const on = (sel, fn) => { const el = overlay.querySelector(sel); if (el) el.addEventListener('click', fn); };
 
 function persist() { M.saveSlot(meta.current, save); }
+
+// ---------- Акты ----------
+const act = () => save.act || 1;
+const isArk = () => act() === 2;
+const MODS = () => M.modulesFor(act());
+const COSTS_ = () => M.costsFor(act());
+const missionTarget = () => (isArk() ? Math.min(26, 12 + 2 * save.mission) : Math.min(24, 10 + 2 * save.mission));
+// Стакан и облик текущего акта: бункер 10×10, ковчег 14×12.
+function actField() {
+  if (isArk()) { setDims(14, 12); renderer.skin = 'ark'; } else { setDims(10, 10); renderer.skin = 'bunker'; }
+  layout();
+}
+const placeName = () => (isArk() ? 'ковчег' : 'бункер');
 function persistMeta() { M.saveMeta(meta); }
 
 function resetHud() {
   game = null;
-  setRows(10); // бункерный стакан
+  setDims(10, 10); // бункерный стакан
   renderer.skin = 'bunker';
   layout();
   $('#linesLabel').textContent = 'Линии';
@@ -230,31 +243,35 @@ function showMenu() {
   resetHud();
   const gift = dailyNitro();
   const ready = M.readiness(save), pct = Math.round(ready * 100);
-  const nt = newThreatFor(save.mission);
+  const nt = newThreatFor(save.mission, act()), nin = nextThreatIn(save.mission, act());
   let notice;
-  if (save.mission === 0) notice = `<div class="notice">Первая угроза — ${CAT_INFO.quake.name.toLowerCase()}. Перед каждым катаклизмом будет предупреждение. Бункер откроется после первой миссии.</div>`;
+  if (save.mission === 0 && isArk()) notice = `<div class="notice"><span class="ni">${ICONS.flood}</span><span>Первая угроза ковчега — потоп. Стакан шире, фигуры до пяти клеток. Ковчег откроется для стройки после первой миссии.</span></div>`;
+  else if (save.mission === 0) notice = `<div class="notice">Первая угроза — ${CAT_INFO.quake.name.toLowerCase()}. Перед каждым катаклизмом будет предупреждение. Бункер откроется после первой миссии.</div>`;
   else if (nt) notice = `<div class="notice new"><span class="ni">${ICONS[CAT_INFO[nt].icon]}</span><span><b>Новая угроза: ${CAT_INFO[nt].name}</b><br>${CAT_INFO[nt].hint}</span></div>`;
-  else if (nextThreatIn(save.mission)) notice = `<div class="notice"><span class="ni">${ICONS.help}</span><span>Новая угроза через ${nextThreatIn(save.mission)} ${plural(nextThreatIn(save.mission), 'миссию', 'миссии', 'миссий')}…</span></div>`;
+  else if (nin) notice = `<div class="notice"><span class="ni">${ICONS.help}</span><span>Новая угроза через ${nin} ${plural(nin, 'миссию', 'миссии', 'миссий')}…</span></div>`;
   else notice = '';
   const done = ready >= 1;
+  const doneNote = !done ? '' : isArk()
+    ? `<div class="notice done"><b>Ковчег достроен!</b><br>Океан пережили. Но земная кора трещит по швам… Акт III — скоро.</div>`
+    : `<div class="notice done"><b>Бункер достроен!</b><br>Сейсмологи сообщают о мега-цунами. Пора строить ковчег.</div><button class="btn big ark-go" id="bArk">${ICONS.ark}<span>Акт II · Ковчег</span></button>`;
   show(`
     <div class="menu-head">
       <h1 class="title">APOCALYPTIC<br><span>BLOCKS</span></h1>
       <button class="round-btn left" id="bSettings" aria-label="Настройки">${ICONS.gear}</button>
       <button class="round-btn right" id="bHelpMenu" aria-label="Помощь">${ICONS.help}</button>
     </div>
-    <div class="act">Акт I · Бункер · Игра ${meta.current}</div>
+    <div class="act">${isArk() ? 'Акт II · Ковчег' : 'Акт I · Бункер'} · Игра ${meta.current}</div>
     ${dogSVG(done && save.pure)}
-    ${done ? `<div class="notice done"><b>Бункер достроен!</b><br>Сейсмологи сообщают о мега-цунами… Акт II «Ковчег» — скоро.</div>` : ''}
+    ${doneNote}
     <div class="res"><span>Ресурсы</span><b>${save.res}</b></div>
-    <div class="ready"><span>Готовность бункера: ${pct}%</span><div class="bar"><i style="width:${pct}%"></i></div></div>
+    <div class="ready"><span>Готовность ${isArk() ? 'ковчега' : 'бункера'}: ${pct}%</span><div class="bar"><i style="width:${pct}%"></i></div></div>
     ${notice}
     <div class="diff">${Object.entries(DIFF).map(([k, d]) => `<button class="btn small ${save.diff === k ? 'on' : ''}" data-diff="${k}">${d.name}<small>очки ×${d.score}</small></button>`).join('')}</div>
-    ${save.diff === 'hard' && save.hardOnly && !done ? '<div class="muted">Пройди весь бункер на «Сложно» — получишь кое-что латунное.</div>' : ''}
+    ${save.diff === 'hard' && save.hardOnly && !done && !isArk() ? '<div class="muted">Пройди весь бункер на «Сложно» — получишь кое-что латунное.</div>' : ''}
     <button class="btn big" id="bPlay">Миссия ${save.mission + 1}</button>
     ${digUnlocked() ? `<button class="btn dig" id="bDig">Бесконечное рытьё<small>${save.digBest ? 'рекорд ' + save.digBest + ' м' : 'насколько глубоко ты закопаешься?'}</small></button>`
       : `<button class="btn dig" disabled>🔒 Бесконечное рытьё<small>${digLockText()}</small></button>`}
-    <button class="btn" id="bBunker" ${save.mission === 0 ? 'disabled' : ''}>${save.mission === 0 ? 'Бункер — после первой миссии' : 'Строить бункер'}</button>
+    <button class="btn" id="bBunker" ${save.mission === 0 ? 'disabled' : ''}>${save.mission === 0 ? (isArk() ? 'Ковчег' : 'Бункер') + ' — после первой миссии' : 'Строить ' + placeName()}</button>
     <div class="row eq">
       <button class="btn small icon-label" id="bWheel">${ICONS.wheel}<span>Колесо${wheelState().free > 0 ? ' <i class="dot"></i>' : ''}<small>${wheelState().free > 0 ? 'бесплатная прокрутка!' : wheelState().ads > 0 ? 'ещё ' + wheelState().ads + ' за рекламу' : 'завтра снова'}</small></span></button>
       <button class="btn small icon-label" id="bShop">${ICONS.shop}<span>Магазин<small>азот, капсулы</small></span></button>
@@ -267,6 +284,7 @@ function showMenu() {
     on('#bDig', showDigReady);
     overlay.querySelectorAll('[data-diff]').forEach(b => b.addEventListener('click', () => { save.diff = b.dataset.diff; persist(); showMenu(); }));
     on('#bBunker', showBunker);
+    on('#bArk', showArkIntro);
     on('#bWheel', () => showWheel(showMenu));
     on('#bShop', () => showShop(showMenu));
     on('#bSettings', showSettings);
@@ -437,11 +455,13 @@ function plural(n, one, few, many) {
 
 // Открывается, когда все угрозы акта I уже встречались.
 const DIG_FROM = 5; // рытьё открывается после 5 пройденных миссий
+// Рытьё — шахта бункера: угрозы и защита берутся из акта I, даже когда игрок уже в ковчеге.
 function knownThreats() {
-  const seen = new Set([...(save.mission > 0 ? availableFor(save.mission - 1) : []), ...(save.met || [])]);
+  const b = M.bunkerOf(save);
+  const seen = new Set([...(b.mission > 0 ? availableFor(b.mission - 1) : []), ...(b.met || [])]);
   return UNLOCK.filter(k => seen.has(k));
 }
-function digUnlocked() { return save.mission >= DIG_FROM; }
+function digUnlocked() { return act() >= 2 || save.mission >= DIG_FROM; }
 function digLockText() {
   const n = DIG_FROM - save.mission;
   const w = n % 10 === 1 && n % 100 !== 11 ? 'миссию' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'миссии' : 'миссий';
@@ -454,7 +474,7 @@ const fmtM = x => (Math.round(x * 10) / 10).toLocaleString('ru-RU', { maximumFra
 function showDigReady() {
   hide();
   resetHud();
-  setRows(12);
+  setDims(10, 12);
   renderer.skin = 'mine';
   layout();
   document.body.classList.add('ready');
@@ -481,13 +501,14 @@ function startDig() {
   resumeAudio();
   hide();
   resetHud();
-  setRows(12);
+  setDims(10, 12);
   renderer.skin = 'mine';
   layout();
   setMusicMode('game');
   document.body.classList.add('playing');
   renderStock();
-  game = new Game({ mission: save.mission, endless: true, threats: knownThreats(), digRate: digRate(), modules: { ...save.modules, ...(save.damaged ? { [save.damaged]: 0 } : {}) }, diff: save.diff, sfx: gameSfx, onEnd: r => setTimeout(() => showResult(r), 700), onEvent: gameEvent });
+  const bk = M.bunkerOf(save), dmg = isArk() ? null : save.damaged;
+  game = new Game({ mission: bk.mission, endless: true, threats: knownThreats(), digRate: digRate(), modules: { ...bk.modules, ...(dmg ? { [dmg]: 0 } : {}) }, diff: save.diff, sfx: gameSfx, onEnd: r => setTimeout(() => showResult(r), 700), onEvent: gameEvent });
   if (DEBUG) window.__game = game;
   coach('dig');
 }
@@ -525,7 +546,7 @@ function planLossPenalty(diffKey) {
   const kind = DIFF[diffKey]?.penalty || 'none';
   if (kind === 'none') return { kind: 'none' };
   if ((save.lossStreak || 0) + 1 >= LOSS_GRACE_STREAK) return { kind: 'grace' };
-  const built = M.MODULES.filter(m => save.modules[m.id] > 0);
+  const built = MODS().filter(m => save.modules[m.id] > 0);
   const mod = built.length ? built[Math.floor(Math.random() * built.length)] : null;
   const cost = kind === 'full' ? Math.floor(save.res * LOSS_RES_SHARE) : 0;
   return { kind, mod, cost };
@@ -550,9 +571,11 @@ function penaltyText(p) {
 // ---------- Ачивки ----------
 const ACHS = [
   { id: 'over_the_top', name: 'Over the top!', art: () => dogSVG(true), desc: 'Весь бункер без единого проигрыша.',
-    hint: s => s.pure ? 'Дострой бункер, ни разу не проиграв.' : 'В этой игре уже был проигрыш.', done: s => M.readiness(s) >= 1 && s.pure },
+    hint: s => s.pure ? 'Дострой бункер, ни разу не проиграв.' : 'В этой игре уже был проигрыш.', done: s => (s.act || 1) === 1 && M.readiness(s) >= 1 && s.pure },
   { id: 'brass_balls', name: 'Brass balls', art: () => dogSuitSVG, desc: 'Весь бункер построен на «Сложно».',
-    hint: s => s.hardOnly ? 'Проходи все миссии на «Сложно».' : 'В этой игре были миссии не на «Сложно».', done: s => M.readiness(s) >= 1 && s.hardOnly && s.mission > 0 },
+    hint: s => s.hardOnly ? 'Проходи все миссии на «Сложно».' : 'В этой игре были миссии не на «Сложно».', done: s => (s.act || 1) === 1 && M.readiness(s) >= 1 && s.hardOnly && s.mission > 0 },
+  { id: 'waterworld', name: 'Waterworld', art: () => dogSailorSVG, desc: 'Ковчег достроен: океан пережит.',
+    hint: s => (s.act || 1) >= 2 ? 'Дострой ковчег.' : 'Сначала — бункер, потом в море.', done: s => (s.act || 1) === 2 && M.readiness(s) >= 1 },
   { id: 'stairway', name: 'Stairway to Heaven', art: () => dogStairsSVG, global: true,
     desc: 'Бункер пройден на всех трёх сложностях — в разных играх, каждая целиком на своей.',
     steps: () => Object.keys(DIFF).map(k => [DIFF[k].name, !!meta.completedOn[k]]),
@@ -576,7 +599,7 @@ const hasAch = a => (a.global ? meta.ach : save.ach).includes(a.id);
 
 function checkAch() {
   // Бункер достроен, и все миссии этой игры — на одной сложности: засчитываем её для «Stairway to Heaven».
-  if (M.readiness(save) >= 1 && save.diffsUsed.length === 1 && DIFF[save.diffsUsed[0]] && !meta.completedOn[save.diffsUsed[0]]) {
+  if (act() === 1 && M.readiness(save) >= 1 && save.diffsUsed.length === 1 && DIFF[save.diffsUsed[0]] && !meta.completedOn[save.diffsUsed[0]]) {
     meta.completedOn[save.diffsUsed[0]] = true;
     persistMeta();
   }
@@ -635,17 +658,18 @@ function showHelpMenu() {
 function showReady() {
   hide();
   resetHud();
+  actField();
   document.body.classList.add('ready');
-  const target = Math.min(24, 10 + 2 * save.mission);
+  const target = missionTarget();
   $('#lines').textContent = `0/${target}`;
-  const nt = newThreatFor(save.mission);
-  const threats = availableFor(save.mission).map(k => CAT_INFO[k].name.toLowerCase()).join(', ');
+  const nt = newThreatFor(save.mission, act());
+  const threats = availableFor(save.mission, act()).map(k => CAT_INFO[k].name.toLowerCase()).join(', ');
   const el = $('#ready');
   el.innerHTML = `
     <div class="ready-card">
       <b>Миссия ${save.mission + 1}</b> · ${DIFF[save.diff].name} · цель: ${target} линий
       <small>${nt ? `Новая угроза: ${CAT_INFO[nt].name.toLowerCase()}. ` : ''}Угрозы: ${threats}.</small>
-      ${save.damaged ? `<small class="dmg">Не работает после обрушения: «${M.MODULES.find(m => m.id === save.damaged).name}». Починится после этой миссии.</small>` : ''}
+      ${save.damaged && MODS().find(m => m.id === save.damaged) ? `<small class="dmg">Не работает после ${isArk() ? 'пробоины' : 'обрушения'}: «${MODS().find(m => m.id === save.damaged).name}». Починится после этой миссии.</small>` : ''}
     </div>
     <button class="btn big start" id="bStart">Старт</button>
     <button class="btn small" id="bReadyBack">Назад в меню</button>`;
@@ -658,7 +682,7 @@ function showReady() {
 function slotSummary(s) {
   const pct = Math.round(M.readiness(s) * 100);
   const date = s.updated ? new Date(s.updated).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) : '';
-  return `Миссия ${s.mission + 1} · бункер ${pct}% · ресурсы ${s.res}${date ? ' · ' + date : ''}`;
+  return `${(s.act || 1) >= 2 ? 'Ковчег' : 'Бункер'} · миссия ${s.mission + 1} · готовность ${pct}% · ресурсы ${s.res}${date ? ' · ' + date : ''}`;
 }
 
 function showSlots() {
@@ -737,24 +761,24 @@ function showHelp() {
 function showBunker() {
   const pct = Math.round(M.readiness(save) * 100);
   // Защита — только от угроз, которые игрок уже видел: из пройденных миссий или встреченных в бою.
-  const known = [...(save.mission > 0 ? availableFor(save.mission - 1) : []), ...(save.met || [])];
+  const known = [...(save.mission > 0 ? availableFor(save.mission - 1, act()) : []), ...(save.met || [])];
   const isKnown = m => m.threats.some(t => known.includes(t));
-  const rows = [...M.MODULES].sort((a, b) => isKnown(b) - isKnown(a)).map(m => {
+  const rows = [...MODS()].sort((a, b) => isKnown(b) - isKnown(a)).map(m => {
     if (!m.threats.some(t => known.includes(t))) {
       return `<div class="mod locked"><span class="mi">${ICONS.help}</span><span class="md"><b>???</b><small>Откроется, когда столкнёмся с новой угрозой</small></span></div>`;
     }
     const lvl = save.modules[m.id];
     const max = lvl >= M.MAX_LVL;
-    const cost = max ? 0 : M.COSTS[lvl];
+    const cost = max ? 0 : COSTS_()[lvl];
     const pips = Array.from({ length: M.MAX_LVL }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
     return `<div class="mod">
       <span class="mi">${ICONS[m.icon]}</span>
-      <span class="md"><b>${m.name}</b><small>${m.desc}</small>${save.damaged === m.id ? '<small class="dmg">Обрушение: не работает следующую миссию</small>' : ''}<span class="pips">${pips}</span></span>
+      <span class="md"><b>${m.name}</b><small>${m.desc}</small>${save.damaged === m.id ? `<small class="dmg">${isArk() ? 'Пробоина' : 'Обрушение'}: не работает следующую миссию</small>` : ''}<span class="pips">${pips}</span></span>
       ${max ? `<span class="maxed">Готово</span>` : `<button class="btn small build" data-id="${m.id}" ${save.res < cost ? 'disabled' : ''}>${cost}</button>`}
     </div>`;
   }).join('');
   show(`
-    <h2>Бункер</h2>
+    <h2>${isArk() ? 'Ковчег' : 'Бункер'}</h2>
     <div class="res"><span>Ресурсы</span><b>${save.res}</b></div>
     <div class="ready"><span>Готовность: ${pct}%</span><div class="bar"><i style="width:${pct}%"></i></div></div>
     <div class="mods">${rows}</div>
@@ -763,7 +787,7 @@ function showBunker() {
   `, () => {
     on('#bBack', showMenu);
     overlay.querySelectorAll('.build').forEach(b => b.addEventListener('click', () => {
-      const id = b.dataset.id, lvl = save.modules[id], cost = M.COSTS[lvl];
+      const id = b.dataset.id, lvl = save.modules[id] || 0, cost = COSTS_()[lvl];
       if (lvl >= M.MAX_LVL || save.res < cost) return;
       save.res -= cost;
       save.modules[id] = lvl + 1;
@@ -772,6 +796,25 @@ function showBunker() {
       showBunker();
       checkAch();
     }));
+  });
+}
+
+// Переход в акт II. Бункер остаётся: в его шахте можно копать дальше.
+function showArkIntro() {
+  show(`
+    <div class="coach-ic">${ICONS.ark}</div>
+    <h2>Акт II · Ковчег</h2>
+    <p>Бункер выстоял. Но ледники тают, и мега-цунами смывает материки. Строим ковчег!</p>
+    <ul class="help">
+      <li>Стакан шире — 14 клеток, и в игру входят фигуры из пяти клеток.</li>
+      <li>Новые угрозы: потоп, шторм, ледниковый период, цунами. Метеориты и аномалия догонят и в океане.</li>
+      <li>Ресурсы, азот, капсулы, динамит и ачивки плывут с тобой. Бункер остаётся на берегу — в его шахте можно копать дальше.</li>
+    </ul>
+    <button class="btn big" id="bSail">Поднять паруса!</button>
+    <button class="btn small" id="bLater">Позже</button>
+  `, () => {
+    on('#bSail', () => { M.startArk(save); persist(); sfx('build'); showMenu(); });
+    on('#bLater', showMenu);
   });
 }
 
@@ -806,12 +849,14 @@ function startMission() {
   resumeAudio();
   hide();
   resetHud();
+  actField();
   setMusicMode('game');
   document.body.classList.add('playing');
   renderStock();
-  game = new Game({ mission: save.mission, modules: { ...save.modules, ...(save.damaged ? { [save.damaged]: 0 } : {}) }, diff: save.diff, sfx: gameSfx, onEnd: r => setTimeout(() => showResult(r), 700), onEvent: gameEvent });
+  game = new Game({ act: act(), mission: save.mission, modules: { ...save.modules, ...(save.damaged ? { [save.damaged]: 0 } : {}) }, diff: save.diff, sfx: gameSfx, onEnd: r => setTimeout(() => showResult(r), 700), onEvent: gameEvent });
   if (DEBUG) window.__game = game;
   coach('controls');
+  if (isArk()) coach('ark');
 }
 
 // ---------- Адаптивное обучение: подсказка в момент, когда что-то случилось впервые ----------
@@ -825,10 +870,18 @@ const COACH = {
   anomaly: { icon: 'anomaly', title: 'Гравитационная аномалия', text: 'Фигуры вылетают как попало и иногда перестраиваются на лету. Пока фигура дрожит, она не падает и не прилипает. Защита — «Гравитационный якорь».' },
   x2: { title: 'Очки ×2', text: 'Катаклизм позади! Ещё 4 секунды линии дают двойные очки — самое время собрать пару.' },
   dig: { title: 'Бесконечное рытьё', text: 'Целей нет — копаем, пока не засыплет. Каждая линия — шаг вглубь: бур проходит 0,4–1 м за ряд, и чем больше угроз ты уже встретил в акте, тем он мощнее. Каждые 10 рядов угрозы злее. Работают все угрозы, которые ты уже встретил в акте, стакан выше на два ряда. Рекорд — за одно погружение, а вся выкопанная глубина копится в шахту бункера. Капсулы времени тут не помогут, а вот азот — ещё как, но капсулы подряд слабеют: 30, 25, 20… секунд. Пока азот не действует, каждые 5 рядов возвращают ему силу.' },
+  ark: { icon: 'ark', title: 'Ковчег', text: 'Стакан шире — 14 клеток, и на борт пошли фигуры из пяти клеток. Линии длиннее, зато крупные фигуры закрывают их быстрее. Скорость сразу выше, чем в бункере.' },
+  flood: { icon: 'flood', title: 'Потоп', text: 'Мутная вода поднимется снизу: под ней стакана не видно, только твоя фигура. Потом вода схлынет и унесёт затопленные ряды без очков. Защита — «Трюмные помпы».' },
+  storm: { icon: 'storm', title: 'Шторм', text: 'Порывы ветра будут сносить падающую фигуру на клетку вбок, а к концу шторма ветер может развернуться. Подправляй фигуру до самого приземления. Защита — «Тяжёлый киль».' },
+  ice: { icon: 'ice', title: 'Ледниковый период', text: 'Верхние клетки куч замёрзнут. Ряд со льдом не сгорит, даже если собран, — он дождётся оттепели и сгорит сам. Защита — «Котельная».' },
+  tsunami: { icon: 'tsunami', title: 'Цунами', text: 'Волна перевернёт ковчег вверх дном: верх станет низом, и всё осыплется заново. Ровный стакан переживает переворот лучше дырявого. Защита — «Балластные цистерны»: с ними ковчег чаще только кренится.' },
+  meteors_ark: { icon: 'meteor', title: 'Метеоритный дождь', text: 'Старый знакомый добрался и до океана. Подставь под метеорит фигуру — сгорит, а тебе бонус. Защита — «Стальной навес».' },
+  anomaly_ark: { icon: 'anomaly', title: 'Гравитационная аномалия', text: 'И здесь фигуры вылетают как попало и перестраиваются на лету. Защита на ковчеге — «Гироскоп».' },
   boost: { title: 'Тревога', text: 'Ты давно не собирал линий — тревога перевалила за отметку. Катаклизмы стали чаще и злее, фигуры быстрее. Любая линия её снижает.' },
 };
 
 function coach(key) {
+  if (isArk() && COACH[key + '_ark']) key += '_ark'; // в ковчеге у общих угроз свои защиты
   if (!meta.adaptiveTut || !game || game.isTutorial || save.seen.includes(key)) return;
   save.seen.push(key);
   persist();
@@ -897,7 +950,7 @@ function showResult(r) {
     persist();
     const pen = planLossPenalty(r.diff);
     show(`
-      <h2>Бункер завален!</h2>
+      <h2>${isArk() ? 'Ковчег черпнул бортом!' : 'Бункер завален!'}</h2>
       <div class="score-big">${r.score}</div>
       <div class="muted">очков · линий: ${r.lines} из ${game.target} · ${dname}</div>
       ${game.capsuleUsed ? '' : `${save.capsules > 0 ? `<button class="btn cap" id="bCapItem">Капсула времени · у тебя ${save.capsules}<br><small>пустой стакан, очки сохраняются</small></button>` : ''}

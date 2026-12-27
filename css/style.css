@@ -332,3 +332,5 @@ body.ready #stock { display: flex; }
   .stat b { font-size: 20px; }
   .icon-btn.nitro { width: 44px; }
 }
+.btn.ark-go { display: flex; align-items: center; justify-content: center; gap: 10px; background: linear-gradient(#7cc4ff, #2d8cff); color: #fff; }
+.btn.ark-go svg { width: 34px; height: 34px; flex: 0 0 auto; }

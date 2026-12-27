@@ -1,12 +1,12 @@
 // Обучение: короткая миссия по шагам. Проиграть нельзя, катаклизм один и показательный.
-import { W, DIM } from './config.js';
+import { DIM } from './config.js';
 
 function clearGrid(g) { for (const row of g.grid) row.fill(0); }
 
 // Ряд у дна с дыркой под домино.
 function presetRow(g, y, gapFrom = 4, gapLen = 2) {
   const colors = [1, 3, 4, 5, 6, 7, 2];
-  for (let x = 0; x < W; x++) g.grid[y][x] = (x >= gapFrom && x < gapFrom + gapLen) ? 0 : colors[(x + y) % colors.length];
+  for (let x = 0; x < DIM.W; x++) g.grid[y][x] = (x >= gapFrom && x < gapFrom + gapLen) ? 0 : colors[(x + y) % colors.length];
 }
 
 function giveDomino(g) {
@@ -27,7 +27,7 @@ const STEPS = [
     id: 'quake', text: 'Перед катаклизмом мигает рамка и идёт отсчёт — успей подготовиться.',
     setup(g) {
       clearGrid(g);
-      for (let x = 0; x < W; x++) if (x % 3) g.grid[DIM.HT - 1][x] = 1 + (x % 7);
+      for (let x = 0; x < DIM.W; x++) if (x % 3) g.grid[DIM.HT - 1][x] = 1 + (x % 7);
       for (let x = 2; x < 8; x++) if (x % 2) g.grid[DIM.HT - 2][x] = 4;
       g.cat.force('quake');
     },

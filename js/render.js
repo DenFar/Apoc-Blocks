@@ -1,5 +1,5 @@
 // Мультяшная отрисовка стакана на canvas.
-import { W, HIDDEN, COLORS, GARBAGE, METEOR, DYN, DIM } from './config.js';
+import { HIDDEN, COLORS, GARBAGE, METEOR, DYN, DIM, ICE } from './config.js';
 import { SHAPES } from './pieces.js';
 import { CAT_INFO } from './cataclysms.js';
 
@@ -23,6 +23,24 @@ function shade(hex, amt) {
 }
 
 export function drawCell(ctx, x, y, s, ci, alpha = 1) {
+  if (ci >= ICE) { // замёрзшая клетка: свой цвет подо льдом, сверху голубая корка с бликом и трещинкой
+    drawCell(ctx, x, y, s, ci - ICE, alpha);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    rr(ctx, x + s * 0.04, y + s * 0.04, s * 0.92, s * 0.92, s * 0.24);
+    ctx.fillStyle = 'rgba(210,245,255,0.62)';
+    ctx.fill();
+    ctx.lineWidth = Math.max(1, s * 0.06);
+    ctx.strokeStyle = '#e9fbff';
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(80,150,190,0.7)';
+    ctx.lineWidth = Math.max(1, s * 0.04);
+    ctx.beginPath(); ctx.moveTo(x + s * 0.3, y + s * 0.25); ctx.lineTo(x + s * 0.5, y + s * 0.5); ctx.lineTo(x + s * 0.42, y + s * 0.72); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath(); ctx.ellipse(x + s * 0.68, y + s * 0.26, s * 0.12, s * 0.06, -0.6, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    return;
+  }
   const col = COLORS[ci];
   if (!col) return;
   ctx.save();
@@ -86,9 +104,9 @@ export class Renderer {
 
   resize(availW, availH) {
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
-    this.s = Math.max(12, Math.floor(Math.min(availW / (W + 0.8), availH / (DIM.H + 0.8))));
+    this.s = Math.max(12, Math.floor(Math.min(availW / (DIM.W + 0.8), availH / (DIM.H + 0.8))));
     this.f = Math.round(this.s * 0.4);
-    this.cw = W * this.s + 2 * this.f;
+    this.cw = DIM.W * this.s + 2 * this.f;
     this.ch = DIM.H * this.s + 2 * this.f;
     Object.assign(this.c.style, { width: this.cw + 'px', height: this.ch + 'px' });
     this.c.width = Math.round(this.cw * dpr);
@@ -135,8 +153,139 @@ export class Renderer {
     ctx.restore();
   }
 
+  // Борт ковчега: горизонтальные доски, латунные заклёпки и иллюминаторы по бокам.
+  drawArkFrame(t, m) {
+    const { ctx, cw, ch, s, f } = this;
+    rr(ctx, 0, 0, cw, ch, s * 0.35);
+    const gr = ctx.createLinearGradient(0, 0, 0, ch);
+    gr.addColorStop(0, '#8a5a2e');
+    gr.addColorStop(1, '#5a3518');
+    ctx.fillStyle = gr;
+    ctx.fill();
+    let stroke = INK;
+    if (m && m.phase === 'warn' && Math.floor(t * 6) % 2 === 0) stroke = CAT_INFO[m.curId].color;
+    ctx.lineWidth = Math.max(2, s * 0.12);
+    ctx.strokeStyle = stroke;
+    ctx.stroke();
+    ctx.save();
+    rr(ctx, 0, 0, cw, ch, s * 0.35);
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(40,20,6,0.5)';
+    ctx.lineWidth = Math.max(1, s * 0.05);
+    for (let y = s * 0.55; y < ch; y += s * 0.55) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(f, y); ctx.moveTo(cw - f, y); ctx.lineTo(cw, y); ctx.stroke(); }
+    // Верхний и нижний брус с латунными заклёпками
+    for (const by of [0, ch - f]) {
+      ctx.fillStyle = '#4a2b12';
+      ctx.fillRect(0, by + s * 0.06, cw, f - s * 0.12);
+      ctx.fillStyle = '#e0b04a';
+      for (let x = f * 0.7; x < cw - f * 0.3; x += s * 1.4) { ctx.beginPath(); ctx.arc(x, by + f / 2, s * 0.07, 0, Math.PI * 2); ctx.fill(); }
+    }
+    // Иллюминаторы
+    for (const x of [f / 2, cw - f / 2]) for (const y of [ch * 0.3, ch * 0.7]) {
+      ctx.beginPath(); ctx.arc(x, y, f * 0.36, 0, Math.PI * 2);
+      ctx.fillStyle = '#e0b04a'; ctx.fill();
+      ctx.lineWidth = Math.max(1, s * 0.05); ctx.strokeStyle = INK; ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, f * 0.22, 0, Math.PI * 2);
+      ctx.fillStyle = '#5fb0d8'; ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      ctx.beginPath(); ctx.arc(x - f * 0.07, y - f * 0.07, f * 0.06, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Морская глубина за стаканом ковчега: тёмная вода и медленные волны.
+  drawArkBack(t, fx, fy, fw, fh) {
+    const { ctx, s } = this;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(140,200,255,0.06)';
+    ctx.lineWidth = Math.max(1, s * 0.06);
+    for (let i = 0; i < 7; i++) {
+      const y0 = fy + fh * (i + 0.5) / 7;
+      ctx.beginPath();
+      for (let x = 0; x <= fw; x += 4) { const y = y0 + Math.sin(x / (s * 1.3) + t * 0.8 + i) * s * 0.12; x ? ctx.lineTo(fx + x, y) : ctx.moveTo(fx, y); }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Мутная вода потопа: непрозрачная, под ней стакана не видно.
+  drawFlood(t, rows, fx, fy) {
+    const { ctx, s } = this;
+    const fw = DIM.W * s, bottom = fy + DIM.H * s, top = bottom - rows * s;
+    const wave = x => top + Math.sin(x / (s * 0.8) + t * 2.2) * s * 0.12 + Math.sin(x / (s * 0.31) - t * 3.5) * s * 0.05;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(fx, bottom);
+    for (let x = 0; x <= fw; x += 3) ctx.lineTo(fx + x, wave(x));
+    ctx.lineTo(fx + fw, bottom);
+    ctx.closePath();
+    const gr = ctx.createLinearGradient(0, top, 0, bottom);
+    gr.addColorStop(0, '#5d8a8c');
+    gr.addColorStop(0.3, '#3f6563');
+    gr.addColorStop(1, '#24382f');
+    ctx.fillStyle = gr;
+    ctx.fill();
+    ctx.fillStyle = 'rgba(160,140,90,0.25)'; // муть
+    for (let i = 0; i < 10; i++) {
+      const bx = fx + ((i * 83 + t * 6 * (1 + i % 3)) % fw), by = top + s * 0.4 + ((i * 53) % Math.max(1, rows * s - s * 0.5));
+      ctx.beginPath(); ctx.ellipse(bx, by, s * 0.45, s * 0.12, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    for (let i = 0; i < 7; i++) {
+      const ph = (t * 0.5 + i * 0.41) % 1, bx = fx + ((i * 151.3) % fw), by = bottom - ph * rows * s;
+      ctx.strokeStyle = `rgba(220,245,255,${0.6 * (1 - ph)})`;
+      ctx.lineWidth = Math.max(1, s * 0.04);
+      ctx.beginPath(); ctx.arc(bx, by, s * (0.05 + 0.07 * (1 - ph)), 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.beginPath();
+    for (let x = 0; x <= fw; x += 3) (x ? ctx.lineTo(fx + x, wave(x)) : ctx.moveTo(fx, wave(0)));
+    ctx.strokeStyle = '#d8f3ff';
+    ctx.lineWidth = Math.max(2, s * 0.08);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Шторм: косые полосы ветра бегут поперёк стакана.
+  drawWind(t, dir, pow, fx, fy, fw, fh) {
+    const { ctx, s } = this;
+    ctx.save();
+    ctx.strokeStyle = `rgba(230,240,255,${0.25 * pow})`;
+    ctx.lineWidth = Math.max(1.5, s * 0.06);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 12; i++) {
+      const sp = (t * (1.2 + (i % 3) * 0.4) + i * 0.37) % 1;
+      const x = dir > 0 ? fx - s * 2 + sp * (fw + s * 4) : fx + fw + s * 2 - sp * (fw + s * 4);
+      const y = fy + ((i * 97.7) % fh);
+      const len = s * (1.2 + (i % 4) * 0.5);
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - dir * len, y + s * 0.15); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Цунами: стена воды проходит слева направо.
+  drawWave(t, k, fx, fy, fw, fh) {
+    const { ctx, s } = this;
+    const cx = fx - fw * 0.3 + k * fw * 1.6;
+    ctx.save();
+    ctx.globalAlpha = 0.85 * Math.sin(Math.PI * k);
+    const gr = ctx.createLinearGradient(cx - fw * 0.5, 0, cx, 0);
+    gr.addColorStop(0, 'rgba(30,110,200,0)');
+    gr.addColorStop(1, 'rgba(60,150,230,0.95)');
+    ctx.fillStyle = gr;
+    ctx.beginPath();
+    ctx.moveTo(cx - fw * 0.5, fy + fh);
+    ctx.lineTo(cx - fw * 0.5, fy + fh * 0.2);
+    ctx.quadraticCurveTo(cx - s, fy - s * 0.5, cx + s * 0.8, fy + fh * 0.18);
+    ctx.lineTo(cx, fy + fh);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    for (let i = 0; i < 8; i++) { ctx.beginPath(); ctx.arc(cx + s * 0.4 - i * s * 0.35, fy + fh * 0.12 + Math.sin(t * 9 + i) * s * 0.15 + i * s * 0.05, s * (0.25 - i * 0.02), 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
+
   drawFrame(t, m) {
     if (this.skin === 'mine') return this.drawMineFrame(t, m);
+    if (this.skin === 'ark') return this.drawArkFrame(t, m);
     const { ctx, cw, ch, s, f } = this;
     rr(ctx, 0, 0, cw, ch, s * 0.35);
     const gr = ctx.createLinearGradient(0, 0, 0, ch);
@@ -173,7 +322,7 @@ export class Renderer {
 
   drawMagma(t, rows, fx, fy) {
     const { ctx, s } = this;
-    const fw = W * s, bottom = fy + DIM.H * s, top = bottom - rows * s;
+    const fw = DIM.W * s, bottom = fy + DIM.H * s, top = bottom - rows * s;
     const wave = x => top + Math.sin(x / (s * 0.6) + t * 3) * s * 0.1 + Math.sin(x / (s * 0.27) - t * 5) * s * 0.04;
     ctx.save();
     ctx.beginPath();
@@ -225,21 +374,22 @@ export class Renderer {
       ctx.translate((Math.random() * 2 - 1) * a, (Math.random() * 2 - 1) * a * 0.6);
     }
     this.drawFrame(t, m);
-    const fx = f, fy = f, fw = W * s, fh = DIM.H * s;
+    const fx = f, fy = f, fw = DIM.W * s, fh = DIM.H * s;
     const py = y => fy + (y - HIDDEN) * s;
 
     ctx.save();
     rr(ctx, fx, fy, fw, fh, s * 0.18);
     ctx.clip();
-    const mine = this.skin === 'mine';
+    const mine = this.skin === 'mine', ark = this.skin === 'ark';
     const bg = ctx.createLinearGradient(0, fy, 0, fy + fh);
-    bg.addColorStop(0, mine ? '#3b2a1c' : '#2d3149');
-    bg.addColorStop(1, mine ? '#1f150d' : '#1c1f31');
+    bg.addColorStop(0, mine ? '#3b2a1c' : ark ? '#1d3d5a' : '#2d3149');
+    bg.addColorStop(1, mine ? '#1f150d' : ark ? '#0c1c2e' : '#1c1f31');
     ctx.fillStyle = bg;
     ctx.fillRect(fx, fy, fw, fh);
     if (mine) this.drawMineBack(t, fx, fy, fw, fh);
+    if (ark) this.drawArkBack(t, fx, fy, fw, fh);
     ctx.fillStyle = mine ? 'rgba(255,214,160,0.07)' : 'rgba(255,255,255,0.07)';
-    for (let y = 1; y < DIM.H; y++) for (let x = 1; x < W; x++) {
+    for (let y = 1; y < DIM.H; y++) for (let x = 1; x < DIM.W; x++) {
       ctx.beginPath(); ctx.arc(fx + x * s, fy + y * s, Math.max(1, s * 0.04), 0, Math.PI * 2); ctx.fill();
     }
 
@@ -252,7 +402,7 @@ export class Renderer {
     // Стакан
     const clr = g.state === 'clearing' ? new Set(g.clearRows) : null;
     const flashOn = Math.floor(t * 20) % 2 === 0;
-    for (let y = HIDDEN; y < DIM.HT; y++) for (let x = 0; x < W; x++) {
+    for (let y = HIDDEN; y < DIM.HT; y++) for (let x = 0; x < DIM.W; x++) {
       const v = g.grid[y][x];
       if (!v) continue;
       if (clr && clr.has(y)) {
@@ -264,7 +414,8 @@ export class Renderer {
 
     // Тень и падающая фигура
     const p = g.piece;
-    if (p && g.state !== 'over' && g.state !== 'won') {
+    const live = p && g.state !== 'over' && g.state !== 'won';
+    if (live) {
       const gy = g.ghostY();
       if (gy !== p.y) {
         ctx.save();
@@ -275,6 +426,11 @@ export class Renderer {
         for (const [cx, cy] of p.cells) { rr(ctx, fx + (p.x + cx) * s + s * 0.12, py(gy + cy) + s * 0.12, s * 0.76, s * 0.76, s * 0.2); ctx.stroke(); }
         ctx.restore();
       }
+    }
+    // Потоп закрывает стакан и тень, но саму фигуру видно — куда кладёшь, ты знаешь, а на что — нет.
+    if (m.flood > 0) this.drawFlood(t, m.flood, fx, fy);
+    if (m.windPow > 0) this.drawWind(t, m.wind, m.windPow, fx, fy, fw, fh);
+    if (live) {
       if (p.morph > 0) { // перестройка: фигура дрожит и светится фиолетовым
         for (const [cx, cy] of p.cells) {
           const jx = (Math.random() - 0.5) * s * 0.12, jy = (Math.random() - 0.5) * s * 0.12;
@@ -340,6 +496,7 @@ export class Renderer {
     ctx.globalAlpha = 1;
 
     if (m.magma > 0) this.drawMagma(t, m.magma, fx, fy);
+    if (m.wave > 0) this.drawWave(t, m.wave, fx, fy, fw, fh);
 
     if (g.nitro > 0) { // иней по краям, пока действует азот
       const a = Math.min(1, g.nitro / 3);
@@ -374,7 +531,7 @@ export class Renderer {
 
     for (const pt of g.particles) {
       ctx.globalAlpha = Math.max(0, pt.life / pt.max);
-      ctx.fillStyle = COLORS[pt.color] || pt.color;
+      ctx.fillStyle = COLORS[typeof pt.color === 'number' && pt.color >= ICE ? pt.color - ICE : pt.color] || pt.color;
       const sz = pt.size * s;
       ctx.fillRect(fx + pt.x * s - sz / 2, py(pt.y) - sz / 2, sz, sz);
     }
@@ -440,10 +597,11 @@ export class Renderer {
     ctx.clearRect(0, 0, this.cw, this.ch);
     this.drawFrame(t, null);
     const { f, s } = this;
-    rr(ctx, f, f, W * s, DIM.H * s, s * 0.18);
-    ctx.fillStyle = this.skin === 'mine' ? '#2e2116' : '#23263a';
+    rr(ctx, f, f, DIM.W * s, DIM.H * s, s * 0.18);
+    ctx.fillStyle = this.skin === 'mine' ? '#2e2116' : this.skin === 'ark' ? '#14304a' : '#23263a';
     ctx.fill();
-    if (this.skin === 'mine') { ctx.save(); rr(ctx, f, f, W * s, DIM.H * s, s * 0.18); ctx.clip(); this.drawMineBack(t, f, f, W * s, DIM.H * s); ctx.restore(); }
+    if (this.skin === 'ark') { ctx.save(); rr(ctx, f, f, DIM.W * s, DIM.H * s, s * 0.18); ctx.clip(); this.drawArkBack(t, f, f, DIM.W * s, DIM.H * s); ctx.restore(); }
+    if (this.skin === 'mine') { ctx.save(); rr(ctx, f, f, DIM.W * s, DIM.H * s, s * 0.18); ctx.clip(); this.drawMineBack(t, f, f, DIM.W * s, DIM.H * s); ctx.restore(); }
   }
 
   drawNext(queue) {
