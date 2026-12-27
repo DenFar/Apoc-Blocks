@@ -5,7 +5,7 @@ import { initAudio, resumeAudio, setAudioSettings, setMusicMode, setMusicIntensi
 import { bindInput } from './input.js';
 import * as M from './meta.js';
 import { CAT_INFO, availableFor, newThreatFor, nextThreatIn, UNLOCK } from './cataclysms.js';
-import { ICONS, dogSVG, dogSuitSVG, dogFrozenSVG, dogPortalSVG, dogStairsSVG, dogDigSVG, dogTntSVG, dogSailorSVG, dogBigFreezeSVG } from './icons.js';
+import { ICONS, dogSVG, dogSuitSVG, dogFrozenSVG, dogPortalSVG, dogStairsSVG, dogDigSVG, dogTntSVG, dogSailorSVG, dogBigFreezeSVG, dogChillSVG } from './icons.js';
 import { setRows, setDims, FORCED_AD, DIFF, NITRO_AD, NITRO_AD_PER_DAY, NITRO_PACK, LOSS_RES_SHARE, LOSS_GRACE_STREAK, WHEEL, WHEEL_FREE, WHEEL_ADS, CAPSULE_PACK, CAPSULES_PER_MISSION, DYN_PACK, DIM } from './config.js';
 
 const $ = s => document.querySelector(s);
@@ -309,7 +309,7 @@ function telegraphSVG(cur) {
 // Строка под телеграфом есть всегда (своя для каждой сложности), чтобы меню не прыгало при переключении.
 function diffHint(k, done) {
   if (k === 'hard') return save.hardOnly && !done && !isArk() ? 'Пройди весь бункер на «Сложно» — получишь кое-что латунное.' : 'Быстро и зло — для тех, кто не ищет лёгких путей.';
-  if (k === 'easy') return 'Спокойный темп: фигуры медленнее, катаклизмы реже.';
+  if (k === 'easy') return !done && save.diffsUsed.every(d => d === 'easy') ? 'Спокойный темп и капсулы без лимита. Пройди так всю игру — будет сюрприз.' : 'Спокойный темп: фигуры медленнее, катаклизмы реже, капсулы без лимита.';
   return 'Так игра задумана: честный баланс скорости и угроз.';
 }
 
@@ -670,6 +670,9 @@ const ACHS = [
     hint: s => s.pure ? 'Дострой бункер, ни разу не проиграв.' : 'В этой игре уже был проигрыш.', done: s => (s.act || 1) === 1 && M.readiness(s) >= 1 && s.pure },
   { id: 'brass_balls', name: 'Brass balls', art: () => dogSuitSVG, desc: 'Весь бункер построен на «Сложно».',
     hint: s => s.hardOnly ? 'Проходи все миссии на «Сложно».' : 'В этой игре были миссии не на «Сложно».', done: s => (s.act || 1) === 1 && M.readiness(s) >= 1 && s.hardOnly && s.mission > 0 },
+  { id: 'easy_come', name: 'Easy Come, Easy Go', art: () => dogChillSVG, desc: 'Вся игра пройдена на «Легко».',
+    hint: s => s.diffsUsed.every(d => d === 'easy') ? 'Проходи все миссии на «Легко» до самого конца.' : 'В этой игре были миссии не на «Легко».',
+    done: s => (s.act || 1) === 2 && M.readiness(s) >= 1 && s.diffsUsed.length > 0 && s.diffsUsed.every(d => d === 'easy') },
   { id: 'waterworld', name: 'Waterworld', art: () => dogSailorSVG, desc: 'Ковчег достроен: океан пережит.',
     hint: s => (s.act || 1) >= 2 ? 'Дострой ковчег.' : 'Сначала — бункер, потом в море.', done: s => (s.act || 1) === 2 && M.readiness(s) >= 1 },
   { id: 'stairway', name: 'Stairway to Heaven', art: () => dogStairsSVG, global: true,
@@ -1049,17 +1052,19 @@ function showResult(r) {
     const pen = planLossPenalty(r.diff);
     // Капсула времени: при первом проигрыше — одна в подарок, и кнопка мигает, как у других расходников.
     const capGift = !save.capGift && !game.capsuleUsed;
+    // На «Легко» лимита нет: это режим, который можно просто пройти и посмотреть, что дальше.
+    const easyCaps = r.diff === 'easy';
     if (capGift) { save.capGift = true; save.capsules++; persist(); }
     show(`
       <h2>${isArk() ? 'Ковчег черпнул бортом!' : 'Бункер завален!'}</h2>
       <div class="score-big">${r.score}</div>
       <div class="muted">очков · линий: ${r.lines} из ${game.target} · ${dname}</div>
       ${capGift ? `<div class="notice gift"><span class="ni">${ICONS.capsule}</span><span><b>Не беда — держи капсулу времени!</b><br>Она отмотает время: стакан опустеет, а очки и линии останутся. Жми на мигающую кнопку.</span></div>` : ''}
-      ${game.capsuleUses >= CAPSULES_PER_MISSION ? `<div class="muted">В этой миссии время уже отматывали ${CAPSULES_PER_MISSION} раза — больше нельзя.</div>`
-        : save.capsules > 0 ? `<button class="btn cap ${capGift ? 'intro' : ''}" id="bCapItem">Капсула времени · у тебя ${save.capsules}<br><small>${game.capsuleUses ? 'последний шанс в этой миссии' : 'пустой стакан, очки сохраняются'}</small></button>`
-        : game.capsuleUses === 0 ? `<button class="btn ad" id="bCapsule">Капсула времени за рекламу<br><small>пустой стакан, очки сохраняются</small></button>`
+      ${!easyCaps && game.capsuleUses >= CAPSULES_PER_MISSION ? `<div class="muted">В этой миссии время уже отматывали ${CAPSULES_PER_MISSION} раза — больше нельзя.</div>`
+        : save.capsules > 0 ? `<button class="btn cap ${capGift ? 'intro' : ''}" id="bCapItem">Капсула времени · у тебя ${save.capsules}<br><small>${game.capsuleUses && !easyCaps ? 'последний шанс в этой миссии' : 'пустой стакан, очки сохраняются'}</small></button>`
+        : game.capsuleUses === 0 || easyCaps ? `<button class="btn ad" id="bCapsule">Капсула времени за рекламу<br><small>пустой стакан, очки сохраняются</small></button>`
         : `<button class="btn cap" id="bCapBuy">Купить капсулы ×${CAPSULE_PACK} и отмотать<br><small>последний шанс в этой миссии · ещё ${CAPSULE_PACK - 1} останутся в запасе</small></button>`}
-      ${game.capsuleUses === 0 && save.capsules > 0 ? `<button class="btn ad" id="bCapsule">Капсула времени за рекламу<br><small>свои капсулы останутся в запасе</small></button>` : ''}
+      ${(game.capsuleUses === 0 || easyCaps) && save.capsules > 0 ? `<button class="btn ad" id="bCapsule">Капсула времени за рекламу<br><small>свои капсулы останутся в запасе</small></button>` : ''}
       <button class="btn" id="bHalf">Забрать половину: +${half}</button>
       ${penaltyText(pen)}
     `, () => {

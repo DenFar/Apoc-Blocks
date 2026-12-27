@@ -195,3 +195,27 @@ export const dogBigFreezeSVG = `<svg class="dog" viewBox="0 0 250 150" aria-hidd
     <text x="0" y="36" text-anchor="middle" font-size="13" font-weight="900" fill="#cfe9ff" font-family="system-ui, sans-serif">−273°</text>
   </g>
 </svg>`;
+
+// «Easy Come, Easy Go»: такса в тёмных очках развалилась в шезлонге на палубе с коктейлем, вокруг штиль.
+export const dogChillSVG = `<svg class="dog" viewBox="0 0 250 150" aria-hidden="true">
+  <defs><linearGradient id="chSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fe0ff"/><stop offset=".6" stop-color="#d8f4ff"/><stop offset=".61" stop-color="#4fb3e8"/><stop offset="1" stop-color="#2d8cff"/></linearGradient></defs>
+  <rect x="0" y="0" width="250" height="150" rx="14" fill="url(#chSky)"/>
+  <circle cx="34" cy="30" r="14" fill="#ffd166" stroke="${INK}" stroke-width="3"/>
+  <path d="M0 116 H250 V150 H0 Z" fill="#b07a45"/>
+  <path d="M0 116 H250 M0 130 H250 M60 116 V150 M140 116 V150 M210 116 V150" stroke="${INK}" stroke-width="2.5" opacity=".6"/>
+  <path d="M60 116 L84 72 L196 72 L216 116" fill="none" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M84 72 L104 112 M196 72 L176 112" stroke="${INK}" stroke-width="4"/>
+  <path d="M74 98 Q140 112 206 96 L196 74 Q140 86 86 74 Z" fill="#ff8fa3" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M96 78 Q102 92 108 100 M124 82 Q128 94 132 104 M152 82 Q154 94 156 104 M178 78 Q178 90 180 100" stroke="#fff3d6" stroke-width="5" fill="none"/>
+  <g transform="translate(62 32) scale(.62) rotate(-8 115 60)">${dogBody(true)}
+    <path d="M158 46 L136 40" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>
+    <ellipse cx="171" cy="48" rx="13" ry="9.5" fill="${INK}"/>
+    <path d="M164 44 L170 42" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+  </g>
+  <g transform="translate(214 66)">
+    <path d="M-12 0 L12 0 L4 18 L-4 18 Z" fill="#ffe0a3" fill-opacity=".9" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M0 18 V34 M-8 34 H8" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M6 0 L14 -16" stroke="#ff5a5f" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M-12 -2 Q-6 -12 2 -4 Z" fill="#6bcb77" stroke="${INK}" stroke-width="2"/>
+  </g>
+</svg>`;
