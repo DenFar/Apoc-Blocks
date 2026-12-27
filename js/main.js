@@ -6,7 +6,7 @@ import { bindInput } from './input.js';
 import * as M from './meta.js';
 import { CAT_INFO, availableFor, newThreatFor, nextThreatIn, UNLOCK } from './cataclysms.js';
 import { ICONS, dogSVG, dogSuitSVG, dogFrozenSVG, dogPortalSVG, dogStairsSVG, dogDigSVG, dogTntSVG, dogSailorSVG, dogBigFreezeSVG } from './icons.js';
-import { setRows, setDims, FORCED_AD, DIFF, NITRO_AD, NITRO_AD_PER_DAY, NITRO_PACK, LOSS_RES_SHARE, LOSS_GRACE_STREAK, WHEEL, WHEEL_FREE, WHEEL_ADS, CAPSULE_PACK, DYN_PACK, DIM } from './config.js';
+import { setRows, setDims, FORCED_AD, DIFF, NITRO_AD, NITRO_AD_PER_DAY, NITRO_PACK, LOSS_RES_SHARE, LOSS_GRACE_STREAK, WHEEL, WHEEL_FREE, WHEEL_ADS, CAPSULE_PACK, CAPSULES_PER_MISSION, DYN_PACK, DIM } from './config.js';
 
 const $ = s => document.querySelector(s);
 const DEBUG = new URLSearchParams(location.search).has('debug') || window.__FORCE_DEBUG === true; // отладочная сборка включает панель сама
@@ -659,7 +659,7 @@ function penaltyText(p) {
   if (p.kind === 'none') return '';
   if (p.kind === 'grace') return '<div class="notice">Передышка: третий проигрыш подряд — на этот раз без последствий. Попробуй азот или сложность пониже.</div>';
   const parts = [];
-  if (p.mod) parts.push(`обрушение — «${p.mod.name}» не будет работать следующую миссию`);
+  if (p.mod) parts.push(`${isArk() ? 'пробоина' : 'обрушение'} — «${p.mod.name}» не будет работать следующую миссию`);
   if (p.cost) parts.push(`${p.cost} ресурсов уйдёт на ремонт`);
   return parts.length ? `<div class="notice new"><span><b>Если не отмотать время:</b> ${parts.join(', ')}.</span></div>` : '';
 }
@@ -1055,14 +1055,18 @@ function showResult(r) {
       <div class="score-big">${r.score}</div>
       <div class="muted">очков · линий: ${r.lines} из ${game.target} · ${dname}</div>
       ${capGift ? `<div class="notice gift"><span class="ni">${ICONS.capsule}</span><span><b>Не беда — держи капсулу времени!</b><br>Она отмотает время: стакан опустеет, а очки и линии останутся. Жми на мигающую кнопку.</span></div>` : ''}
-      ${game.capsuleUsed ? '' : `${save.capsules > 0 ? `<button class="btn cap ${capGift ? 'intro' : ''}" id="bCapItem">Капсула времени · у тебя ${save.capsules}<br><small>пустой стакан, очки сохраняются</small></button>` : ''}
-      <button class="btn ad" id="bCapsule">Капсула времени за рекламу<br><small>пустой стакан, очки сохраняются</small></button>`}
+      ${game.capsuleUses >= CAPSULES_PER_MISSION ? `<div class="muted">В этой миссии время уже отматывали ${CAPSULES_PER_MISSION} раза — больше нельзя.</div>`
+        : save.capsules > 0 ? `<button class="btn cap ${capGift ? 'intro' : ''}" id="bCapItem">Капсула времени · у тебя ${save.capsules}<br><small>${game.capsuleUses ? 'последний шанс в этой миссии' : 'пустой стакан, очки сохраняются'}</small></button>`
+        : game.capsuleUses === 0 ? `<button class="btn ad" id="bCapsule">Капсула времени за рекламу<br><small>пустой стакан, очки сохраняются</small></button>`
+        : `<button class="btn cap" id="bCapBuy">Купить капсулы ×${CAPSULE_PACK} и отмотать<br><small>последний шанс в этой миссии · ещё ${CAPSULE_PACK - 1} останутся в запасе</small></button>`}
+      ${game.capsuleUses === 0 && save.capsules > 0 ? `<button class="btn ad" id="bCapsule">Капсула времени за рекламу<br><small>свои капсулы останутся в запасе</small></button>` : ''}
       <button class="btn" id="bHalf">Забрать половину: +${half}</button>
       ${penaltyText(pen)}
     `, () => {
       const rewind = () => { hide(); game.useCapsule(); save.capsulesUsed = (save.capsulesUsed || 0) + 1; persist(); checkAch(); };
       on('#bCapItem', () => { save.capsules--; rewind(); });
       on('#bCapsule', () => showAd(rewind));
+      on('#bCapBuy', () => showAd(() => { meta.purchaseDay = todayStr(); persistMeta(); save.capsules += CAPSULE_PACK - 1; rewind(); }, 'Покупка', 'Здесь будет оплата через магазин приложений'));
       on('#bHalf', () => { save.res += half; save.damaged = null; applyLossPenalty(pen); afterMission(showMenu, true); });
     });
   }

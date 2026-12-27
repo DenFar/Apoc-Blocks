@@ -52,6 +52,7 @@ export class Game {
     this.spawnAfterClear = false;
     this.pendingLineCheck = false;
     this.capsuleUsed = false;
+    this.capsuleUses = 0; // сколько раз в этой миссии отматывали время
     this.demoWait = null; // идёт показ расходника: 'nitro' | 'dyn'
     this.dyn = null; // динамит: { x, y, state: 'fall' | 'set', fuse }
     this.piece = null;
@@ -415,6 +416,7 @@ export class Game {
   // Капсула времени: пустой стакан, очки и линии сохраняются.
   useCapsule() {
     this.capsuleUsed = true;
+    this.capsuleUses++;
     this.dyn = null;
     this.grid = B.makeGrid();
     this.pressure = Math.min(this.pressure, 0.3);
