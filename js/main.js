@@ -218,6 +218,7 @@ function showMenu() {
     </div>
     ${gift ? `<div class="notice done">Сегодня в подарок: азот ×${NITRO_DAILY}. Запасы видны на экране миссии.</div>` : ''}
     ${save.best ? `<div class="muted">Рекорд: ${save.best}</div>` : ''}
+    ${meta.amnestyUntil > Date.now() ? `<div class="muted">Без рекламы между миссиями ещё ${amnestyLeft()}</div>` : ''}
   `, () => {
     on('#bPlay', showReady);
     on('#bDig', showDigReady);
@@ -905,8 +906,8 @@ function afterMission(next, lost = false) {
     // Сразу после надоевшей рекламы — честная сделка.
     show(`
       <h2>Надоела реклама?</h2>
-      <p>Посмотри два ролика подряд сейчас — и ${FORCED_AD.amnestyHours} часа никакой рекламы между миссиями.</p>
-      <button class="btn ad" id="bDeal">Два ролика — и сутки тишины</button>
+      <p>Посмотри два ролика подряд сейчас — и ${FORCED_AD.amnestyHours} часа никакой рекламы между миссиями. Отсчёт идёт сразу, даже если выйдешь из игры.</p>
+      <button class="btn ad" id="bDeal">Два ролика — и ${FORCED_AD.amnestyHours} часа тишины</button>
       <button class="btn small" id="bNoDeal">Нет, спасибо</button>
       <div class="muted">Каждый ролик за награду (×2, колесо, азот) тоже отменяет один такой показ.</div>
     `, () => {
@@ -923,6 +924,10 @@ const CHEERS = [
   'Упал — встал. Бункер сам себя не построит.',
   'Кто падает, тот и поднимается. Гав!',
 ];
+function amnestyLeft() {
+  const m = Math.ceil((meta.amnestyUntil - Date.now()) / 60e3);
+  return m >= 60 ? `${Math.floor(m / 60)} ч ${m % 60} мин` : `${m} мин`;
+}
 function showCheer(next) {
   show(`
     ${dogSVG(true)}
@@ -931,7 +936,7 @@ function showCheer(next) {
   `, () => on('#bCheer', next));
 }
 
-// credit: добровольный ролик за награду гасит один будущий принудительный показ (у роликов сделки — нет, за них сутки тишины).
+// credit: добровольный ролик за награду гасит один будущий принудительный показ (у роликов сделки — нет, за них часы тишины).
 function showAd(done, title = 'Реклама', text = 'Здесь будет ролик рекламной сети', credit = true) {
   if (title === 'Реклама') { meta.lastRewarded = Date.now(); if (credit) { if (meta.adDebt > 0) meta.adDebt--; else meta.adCredits++; } persistMeta(); } // сначала гасим долг
   const el = $('#ad');
