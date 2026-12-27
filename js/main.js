@@ -346,7 +346,7 @@ function showMenu() {
     ${doneNote}
     <div class="ready"><span>Готовность ${isArk() ? 'ковчега' : 'бункера'}: ${pct}%</span><div class="bar"><i style="width:${pct}%"></i></div></div>
     ${notice}
-    ${save.diff === 'hard' && save.hardOnly && !done && !isArk() ? '<div class="muted">Пройди весь бункер на «Сложно» — получишь кое-что латунное.</div>' : ''}
+    <div class="muted brass-hint ${save.diff === 'hard' && save.hardOnly && !done && !isArk() ? '' : 'hidden'}">Пройди весь бункер на «Сложно» — получишь кое-что латунное.</div>
     <button class="btn big" id="bPlay">Миссия ${save.mission + 1}</button>
     <div class="row eq menu-pair">
       ${done ? `<button class="btn plaque" id="bBunker">${isArk() ? 'Ковчег' : 'Бункер'} достроен<small>${doneDate}</small></button>`
@@ -369,7 +369,8 @@ function showMenu() {
       sfx('click');
       save.diff = k;
       persist();
-      setTimeout(showMenu, 380);
+      // Меню не перерисовываем — меняем на месте только то, что зависит от сложности.
+      overlay.querySelector('.brass-hint').classList.toggle('hidden', !(k === 'hard' && save.hardOnly && !done && !isArk()));
     }));
     on('#bBunker', showBunker);
     on('#bArk', showArkIntro);
