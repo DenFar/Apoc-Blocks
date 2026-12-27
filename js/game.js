@@ -153,7 +153,7 @@ export class Game {
   updateDyn(dt) {
     const d = this.dyn;
     if (!d) return;
-    d.fuse -= dt;
+    if (d.state === 'set') d.fuse -= dt; // отсчёт идёт, только когда шашка легла на кучу — в воздухе она не рвётся
     if (d.fuse < d.tick - 1) { d.tick = Math.ceil(d.fuse); if (d.fuse > 0) this.sfx('tick'); }
     if (Math.random() < dt * 30) this.particles.push({ x: d.x + 0.62 + (Math.random() - 0.5) * 0.2, y: Math.floor(d.y) + 0.05, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 3, life: 0.35, max: 0.35, color: Math.random() < 0.5 ? '#ffd166' : '#ff8a3d', size: 0.08 });
     if (d.state === 'fall') {
@@ -161,7 +161,8 @@ export class Game {
       while (cy >= 0 && this.grid[cy] && this.grid[cy][d.x]) cy--; // под ней что-то прилипло — приподнимаем
       if (cy < 0) return this.explode(d.x, 0);
       const next = Math.max(cy, d.y) + dt * DYN_FALL;
-      while (cy < Math.floor(next) && cy + 1 < DIM.HT && !this.grid[cy + 1][d.x] && !this.pieceAt(d.x, cy + 1)) cy++;
+      // Шашка «призрачная»: падающую фигуру пролетает насквозь и ложится только на кучу.
+      while (cy < Math.floor(next) && cy + 1 < DIM.HT && !this.grid[cy + 1][d.x]) cy++;
       d.y = cy === Math.floor(next) ? next : cy;
       if ((cy + 1 >= DIM.HT || this.grid[cy + 1][d.x]) && !this.pieceAt(d.x, cy)) {
         this.grid[cy][d.x] = DYN; // легла — теперь это клетка стакана: на неё можно класть фигуры
