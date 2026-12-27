@@ -5,7 +5,7 @@ import { initAudio, resumeAudio, setAudioSettings, setMusicMode, setMusicIntensi
 import { bindInput } from './input.js';
 import * as M from './meta.js';
 import { CAT_INFO, availableFor, newThreatFor, nextThreatIn, UNLOCK } from './cataclysms.js';
-import { ICONS, dogSVG, dogSuitSVG, dogFrozenSVG, dogPortalSVG, dogStairsSVG, dogDigSVG, dogTntSVG, dogSailorSVG } from './icons.js';
+import { ICONS, dogSVG, dogSuitSVG, dogFrozenSVG, dogPortalSVG, dogStairsSVG, dogDigSVG, dogTntSVG, dogSailorSVG, dogBigFreezeSVG } from './icons.js';
 import { setRows, setDims, FORCED_AD, DIFF, NITRO_AD, NITRO_AD_PER_DAY, NITRO_PACK, LOSS_RES_SHARE, LOSS_GRACE_STREAK, WHEEL, WHEEL_FREE, WHEEL_ADS, CAPSULE_PACK, DYN_PACK, DIM } from './config.js';
 
 const $ = s => document.querySelector(s);
@@ -674,7 +674,9 @@ const ACHS = [
     goal: 106, count: s => s.digBest || 0, done: s => (s.digBest || 0) >= 106 },
   { id: 'kola', name: 'Кольская сверхглубокая', art: () => dogDigSVG('12 262 м', 1), desc: 'Всего выкопано 12 262 м — как самая глубокая скважина на Земле.',
     goal: 12262, count: s => s.digTotal || 0, done: s => (s.digTotal || 0) >= 12262 },
-  { id: 'hell_freezes', name: 'Hell Freezes Over', art: () => dogFrozenSVG, desc: 'Использовано 100 капсул жидкого азота.',
+  { id: 'hell_freezes', name: 'Hell Freezes Over', art: () => dogFrozenSVG, desc: 'Использовано 50 капсул жидкого азота.',
+    goal: 50, count: s => s.nitroUsed || 0, done: s => (s.nitroUsed || 0) >= 50 },
+  { id: 'big_freeze', name: 'Big Freeze', art: () => dogBigFreezeSVG, desc: 'Использовано 100 капсул жидкого азота — холоднее уже не бывает.',
     goal: 100, count: s => s.nitroUsed || 0, done: s => (s.nitroUsed || 0) >= 100 },
   { id: 'tnt', name: 'T.N.T.', art: () => dogTntSVG, desc: 'Взорвано 100 шашек динамита.',
     goal: 100, count: s => s.dynUsed || 0, done: s => (s.dynUsed || 0) >= 100 },

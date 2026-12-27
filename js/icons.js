@@ -159,3 +159,39 @@ export const dogSailorSVG = `<svg class="dog" viewBox="0 0 250 150" aria-hidden=
   <g transform="translate(14 60) scale(.5)">${dogBody(true)}<path d="M152 64 q6 5 0 10 M160 62 q6 5 0 10 M168 64 q6 5 0 10" fill="none" stroke="#2e7d6b" stroke-width="4" stroke-linecap="round"/></g>
   <path d="M0 138 Q20 130 40 138 T80 138 T120 138 T160 138 T200 138 T250 136 V150 H0 Z" fill="#5fb0ff" stroke="${INK}" stroke-width="3"/>
 </svg>`;
+
+// «Big Freeze» — тепловая смерть Вселенной: последние тусклые звёзды, такса в шарфе на ледяном астероиде,
+// у неё замерзает дыхание, а градусник показывает абсолютный ноль.
+export const dogBigFreezeSVG = `<svg class="dog" viewBox="0 0 250 150" aria-hidden="true">
+  <defs>
+    <linearGradient id="bfSpace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#07061a"/><stop offset="1" stop-color="#1b1646"/></linearGradient>
+    <radialGradient id="bfDwarf" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#a8453a"/><stop offset=".6" stop-color="#5a1f22"/><stop offset="1" stop-color="#5a1f22" stop-opacity="0"/></radialGradient>
+    <linearGradient id="bfIce" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8fbff"/><stop offset="1" stop-color="#7fb9d8"/></linearGradient>
+  </defs>
+  <rect x="0" y="0" width="250" height="150" rx="14" fill="url(#bfSpace)"/>
+  <circle cx="196" cy="34" r="26" fill="url(#bfDwarf)"/>
+  <circle cx="196" cy="34" r="9" fill="#8c3a33" opacity=".85"/>
+  ${[[22, 18, 1.4, .5], [60, 40, 1, .35], [110, 14, 1.2, .45], [150, 52, .9, .3], [232, 84, 1.1, .4], [16, 70, .9, .3], [128, 34, .8, .25], [88, 24, 1.3, .5]].map(([x, y, r, o]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#cfd8ff" opacity="${o}"/>`).join('')}
+  <path d="M28 134 Q30 112 60 106 Q96 98 132 104 Q166 110 170 130 Q150 146 96 146 Q44 146 28 134 Z" fill="url(#bfIce)" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M44 128 l4 10 4 -10 M118 138 l3 7 3 -7 M140 132 l3 9 3 -9" fill="#e8fbff" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M52 114 Q70 110 86 112" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+  <g transform="translate(32 47) scale(.6)">
+    ${dogBody(false)}
+    <path d="M70 52 q10 -6 22 -2 q8 -5 18 0 M120 50 q8 -4 16 0 M28 40 q4 -4 8 0" fill="none" stroke="#e8fbff" stroke-width="5" stroke-linecap="round" opacity=".9"/>
+    <path d="M130 50 Q142 60 152 50 L156 64 Q142 74 128 64 Z" fill="#ff5a5f" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M133 55 L136 67 M141 58 L142 70 M149 55 L149 67" stroke="#fff3d6" stroke-width="3.5"/>
+    <path d="M136 66 L130 96 L142 96 L144 68 Z" fill="#ff5a5f" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M132 80 H143 M131 88 H142" stroke="#fff3d6" stroke-width="3.5"/>
+    <path d="M88 98 l3 10 3 -10 M112 98 l2.5 8 2.5 -8" fill="#e8fbff" stroke="${INK}" stroke-width="2"/>
+  </g>
+  <g fill="none" stroke="#e8fbff" stroke-width="2" stroke-linecap="round" opacity=".9">
+    <circle cx="166" cy="78" r="3.5"/><circle cx="175" cy="70" r="5"/><circle cx="187" cy="61" r="6.5"/>
+  </g>
+  <g transform="translate(222 98)">
+    <rect x="-6" y="-48" width="12" height="52" rx="6" fill="#f4f7ff" stroke="${INK}" stroke-width="3"/>
+    <circle cx="0" cy="8" r="10" fill="#4d96ff" stroke="${INK}" stroke-width="3"/>
+    <rect x="-2.5" y="-2" width="5" height="6" fill="#4d96ff"/>
+    <path d="M6 -40 H10 M6 -28 H10 M6 -16 H10 M6 -4 H10" stroke="${INK}" stroke-width="2"/>
+    <text x="0" y="36" text-anchor="middle" font-size="13" font-weight="900" fill="#cfe9ff" font-family="system-ui, sans-serif">−273°</text>
+  </g>
+</svg>`;
