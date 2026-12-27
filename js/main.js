@@ -209,7 +209,8 @@ function showMenu() {
     <div class="diff">${Object.entries(DIFF).map(([k, d]) => `<button class="btn small ${save.diff === k ? 'on' : ''}" data-diff="${k}">${d.name}<small>очки ×${d.score}</small></button>`).join('')}</div>
     ${save.diff === 'hard' && save.hardOnly && !done ? '<div class="muted">Пройди весь бункер на «Сложно» — получишь кое-что латунное.</div>' : ''}
     <button class="btn big" id="bPlay">Миссия ${save.mission + 1}</button>
-    ${digUnlocked() ? `<button class="btn dig" id="bDig">Бесконечное рытьё<small>${save.digBest ? 'рекорд ' + save.digBest + ' м' : 'насколько глубоко ты закопаешься?'}</small></button>` : ''}
+    ${digUnlocked() ? `<button class="btn dig" id="bDig">Бесконечное рытьё<small>${save.digBest ? 'рекорд ' + save.digBest + ' м' : 'насколько глубоко ты закопаешься?'}</small></button>`
+      : `<button class="btn dig" disabled>🔒 Бесконечное рытьё<small>${digLockText()}</small></button>`}
     <button class="btn" id="bBunker" ${save.mission === 0 ? 'disabled' : ''}>${save.mission === 0 ? 'Бункер — после первой миссии' : 'Строить бункер'}</button>
     <div class="row eq">
       <button class="btn small icon-label" id="bWheel">${ICONS.wheel}<span>Колесо${wheelState().free > 0 ? ' <i class="dot"></i>' : ''}<small>${wheelState().free > 0 ? 'бесплатная прокрутка!' : wheelState().ads > 0 ? 'ещё ' + wheelState().ads + ' за рекламу' : 'завтра снова'}</small></span></button>
@@ -389,6 +390,11 @@ function knownThreats() {
   return UNLOCK.filter(k => seen.has(k));
 }
 function digUnlocked() { return save.mission >= DIG_FROM; }
+function digLockText() {
+  const n = DIG_FROM - save.mission;
+  const w = n % 10 === 1 && n % 100 !== 11 ? 'миссию' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'миссии' : 'миссий';
+  return `откроется через ${n} ${w}`;
+}
 // Бур: 0,4 м за ряд + 0,6 × доля встреченных угроз акта (1 из 6 → 0,5 м, все 6 → 1 м).
 function digRate() { return Math.round((0.4 + 0.6 * knownThreats().length / UNLOCK.length) * 10) / 10; }
 const fmtM = x => (Math.round(x * 10) / 10).toLocaleString('ru-RU', { maximumFractionDigits: 1 });
