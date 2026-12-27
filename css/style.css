@@ -325,3 +325,10 @@ body.ready #stock { display: flex; }
 .icon-btn.dyn.active { background: #ff8a8a; box-shadow: 0 3px 0 var(--ink), 0 0 12px #ff5a32; }
 .icon-btn.dyn:disabled { opacity: .45; }
 .icon-btn.dyn.intro { animation: pulse .5s ease-in-out infinite alternate; }
+/* Узкие телефоны (старый iPhone SE, 320 px): ужимаем верхнюю строку, чтобы пауза не уезжала вниз. */
+@media (max-width: 359px) {
+  #hud { gap: 6px 8px; padding: 8px 8px 0; }
+  .stat span, .next span { letter-spacing: .02em; }
+  .stat b { font-size: 20px; }
+  .icon-btn.nitro { width: 44px; }
+}

@@ -94,7 +94,7 @@ export class Renderer {
     this.c.width = Math.round(this.cw * dpr);
     this.c.height = Math.round(this.ch * dpr);
     this.dpr = dpr;
-    const ncw = 112, nch = 38;
+    const ncw = window.innerWidth < 360 ? 84 : 112, nch = 38; // на узких телефонах очередь компактнее
     Object.assign(this.nc.style, { width: ncw + 'px', height: nch + 'px' });
     this.nc.width = ncw * dpr;
     this.nc.height = nch * dpr;
