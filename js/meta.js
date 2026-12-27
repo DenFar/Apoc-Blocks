@@ -25,7 +25,7 @@ export const COSTS = [600, 1500, 3000];
 export const MAX_LVL = 3;
 
 export function defaults() {
-  return { res: 0, mission: 0, modules: { shield: 0, stab: 0, drain: 0, net: 0, anchor: 0 }, best: 0, pure: true, tutorialRewarded: false, diff: 'normal', hardOnly: true, nitro: 0, nitroDay: '', nitroAds: 0, nitroUsed: 0, capsulesUsed: 0, ach: [], diffsUsed: [], damaged: null, lossStreak: 0, capsules: 0, seen: [], met: [], digBest: 0, digTotal: 0 };
+  return { res: 0, mission: 0, modules: { shield: 0, stab: 0, drain: 0, net: 0, anchor: 0 }, best: 0, pure: true, tutorialRewarded: false, diff: 'normal', hardOnly: true, nitro: 0, nitroDay: '', nitroAds: 0, nitroUsed: 0, capsulesUsed: 0, ach: [], diffsUsed: [], damaged: null, lossStreak: 0, capsules: 0, dynamite: 0, dynGift: false, dynUsed: 0, seen: [], met: [], digBest: 0, digTotal: 0 };
 }
 
 function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }

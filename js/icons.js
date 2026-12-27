@@ -9,6 +9,7 @@ export const ICONS = {
   garbage: `<svg viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="6" fill="#d7dae2" stroke="${INK}" stroke-width="1.6"/><path d="M12 4 L17 10 L14 10 L14 14 L10 14 L10 10 L7 10 Z" fill="#ff5a32" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/><rect x="4" y="16" width="16" height="4" rx="1" fill="#8a8f9e" stroke="${INK}" stroke-width="1.3"/><rect x="13" y="16" width="3" height="4" fill="#d7dae2"/></svg>`,
   anomaly: `<svg viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="6" fill="#d9c6ff" stroke="${INK}" stroke-width="1.6"/><path d="M12.5 12 a1.2 1.2 0 1 1 -1.5 -1.2 a3 3 0 1 1 -1.8 4.6 a5.2 5.2 0 1 1 8.6 -5.6" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"/><rect x="15.5" y="4" width="4" height="4" rx="1" fill="#b388ff" stroke="${INK}" stroke-width="1.2" transform="rotate(20 17.5 6)"/></svg>`,
   nitro: `<svg viewBox="0 0 24 24"><g stroke="#1d1b2e" stroke-width="2.6" stroke-linecap="round"><path d="M12 2.5 V21.5 M3.8 7.2 L20.2 16.8 M3.8 16.8 L20.2 7.2"/><path d="M9.5 4 L12 6.5 L14.5 4 M9.5 20 L12 17.5 L14.5 20"/></g></svg>`,
+  dynamite: `<svg viewBox="0 0 24 24"><g transform="rotate(-20 12 13)"><rect x="7" y="7" width="10" height="15" rx="2.5" fill="#d7263d" stroke="#1d1b2e" stroke-width="1.8"/><path d="M7 10.5 H17 M7 18.5 H17" stroke="#1d1b2e" stroke-width="1.6"/><path d="M12 7 Q11.5 4 14.5 2.8" fill="none" stroke="#1d1b2e" stroke-width="1.8" stroke-linecap="round"/></g><circle cx="16.3" cy="2.9" r="2.2" fill="#ffd166" stroke="#ff5a32" stroke-width="1"/></svg>`,
   gear: `<svg viewBox="0 0 24 24"><path d="M10.3 2.5h3.4l.5 2.6 1.7.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.7 2.6.5v3.4l-2.6.5-.8 1.7 1.5 2.2-2.4 2.4-2.2-1.5-1.7.8-.5 2.6h-3.4l-.5-2.6-1.7-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.7-2.6-.5v-3.4l2.6-.5.8-1.7-1.5-2.2 2.4-2.4 2.2 1.5 1.7-.8z" fill="#ffd166" stroke="#1d1b2e" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.3" fill="#fff3d6" stroke="#1d1b2e" stroke-width="1.6"/></svg>`,
   help: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#7fdcff" stroke="#1d1b2e" stroke-width="1.6"/><path d="M8.8 9.2a3.3 3.3 0 1 1 4.6 3c-.9.4-1.4 1-1.4 2v.6" fill="none" stroke="#1d1b2e" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="18" r="1.4" fill="#1d1b2e"/></svg>`,
   capsule: `<svg viewBox="0 0 24 24"><path d="M6 2.5 H18 M6 21.5 H18" stroke="#1d1b2e" stroke-width="2.4" stroke-linecap="round"/><path d="M7.5 3 C7.5 9 11 10 11 12 C11 14 7.5 15 7.5 21 H16.5 C16.5 15 13 14 13 12 C13 10 16.5 9 16.5 3 Z" fill="#d9c6ff" stroke="#1d1b2e" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.3 19.5 C10 17 11.4 16.3 12 16.3 C12.6 16.3 14 17 14.7 19.5 Z M10 7 H14 L12 10 Z" fill="#b388ff"/></svg>`,
@@ -122,4 +123,19 @@ export const dogPortalSVG = `<svg class="dog" viewBox="0 0 250 150" aria-hidden=
   <ellipse cx="172" cy="76" rx="34" ry="58" fill="none" stroke="${INK}" stroke-width="4"/>
   <path d="M172 18 A34 58 0 0 1 172 134" fill="none" stroke="#bff3ff" stroke-width="3" opacity=".9"/>
   ${[[226, 40], [232, 104], [214, 128]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#7fdcff"/>`).join('')}
+</svg>`;
+
+// T.N.T.: такса гордо сидит рядом с ящиком динамита, на ящике горит фитиль.
+export const dogTntSVG = `<svg class="dog" viewBox="0 0 260 130" aria-hidden="true">
+  <g transform="translate(0 6)">${dogBody(true)}</g>
+  <g transform="translate(196 52)">
+    <rect x="0" y="22" width="56" height="52" rx="6" fill="#c98a4b" stroke="${INK}" stroke-width="4"/>
+    <path d="M0 40 H56" stroke="${INK}" stroke-width="3"/>
+    <text x="28" y="64" text-anchor="middle" font-size="18" font-weight="900" fill="#d7263d" font-family="system-ui, sans-serif">TNT</text>
+    <rect x="8" y="2" width="12" height="24" rx="3" fill="#d7263d" stroke="${INK}" stroke-width="3"/>
+    <rect x="22" y="0" width="12" height="26" rx="3" fill="#d7263d" stroke="${INK}" stroke-width="3"/>
+    <rect x="36" y="4" width="12" height="22" rx="3" fill="#d7263d" stroke="${INK}" stroke-width="3"/>
+    <path d="M28 0 Q26 -12 38 -16" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="40" cy="-17" r="6" fill="#ffd166" stroke="#ff5a32" stroke-width="2.5"/>
+  </g>
 </svg>`;

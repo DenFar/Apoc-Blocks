@@ -8,6 +8,7 @@ export function setRows(h) { DIM.H = h; DIM.HT = h + HIDDEN; }
 // Индексы цветов клеток. 0 — пусто.
 export const GARBAGE = 8;
 export const METEOR = 9;
+export const DYN = 10; // шашка динамита, лежащая в стакане
 export const COLORS = [
   null,
   '#ff6b6b', // 1 коралловый
@@ -19,7 +20,14 @@ export const COLORS = [
   '#2ec4b6', // 7 бирюзовый
   '#8a8f9e', // 8 мусор
   '#7a4a3a', // 9 метеорит
+  '#d7263d', // 10 динамит
 ];
+
+// Динамит: падает на самую высокую кучу (±1 колонка), через DYN_FUSE с после броска взрывается.
+export const DYN_FUSE = 5;   // секунд от броска до взрыва
+export const DYN_R = 2;      // радиус взрыва в клетках (круг, 13 клеток)
+export const DYN_FALL = 9;   // скорость падения, рядов в секунду
+export const DYN_PACK = 3;   // пак за деньги; бесплатного нет, кроме одной шашки при знакомстве
 
 // Уровни сложности. score — множитель очков (ресурсы считаются от очков без множителя).
 // fall: [старт мс, −мс за линию, −мс за миссию, минимум мс]. fill — секунд до полной тревоги.
@@ -45,8 +53,8 @@ export const NITRO_PACK = 10;      // пак за деньги
 // t: res — ресурсы, nitro — азот, cap — капсула времени.
 export const WHEEL = [
   { t: 'res', n: 30 }, { t: 'nitro', n: 1 }, { t: 'res', n: 50 }, { t: 'cap', n: 1 },
-  { t: 'res', n: 100 }, { t: 'res', n: 300, jackpot: true }, { t: 'res', n: 75 }, { t: 'nitro', n: 1 },
-  { t: 'res', n: 30 }, { t: 'nitro', n: 2 }, { t: 'res', n: 50 }, { t: 'cap', n: 1 },
+  { t: 'res', n: 100 }, { t: 'dyn', n: 1, jackpot: true }, { t: 'res', n: 75 }, { t: 'nitro', n: 1 },
+  { t: 'res', n: 300 }, { t: 'nitro', n: 2 }, { t: 'res', n: 50 }, { t: 'cap', n: 1 },
 ];
 export const WHEEL_FREE = 1;   // бесплатных прокруток в сутки
 export const WHEEL_ADS = 5;    // ещё столько — по ролику за каждую

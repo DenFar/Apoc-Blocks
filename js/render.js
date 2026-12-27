@@ -1,5 +1,5 @@
 // Мультяшная отрисовка стакана на canvas.
-import { W, HIDDEN, COLORS, GARBAGE, METEOR, DIM } from './config.js';
+import { W, HIDDEN, COLORS, GARBAGE, METEOR, DYN, DIM } from './config.js';
 import { SHAPES } from './pieces.js';
 import { CAT_INFO } from './cataclysms.js';
 
@@ -47,6 +47,14 @@ export function drawCell(ctx, x, y, s, ci, alpha = 1) {
     ctx.strokeStyle = 'rgba(29,27,46,0.45)';
     ctx.lineWidth = Math.max(1, s * 0.05);
     ctx.beginPath(); ctx.moveTo(x + s * 0.35, y + s * 0.45); ctx.lineTo(x + s * 0.5, y + s * 0.55); ctx.lineTo(x + s * 0.62, y + s * 0.48); ctx.stroke();
+  } else if (ci === DYN) { // шашка: красная с тёмными полосками и белой надписью
+    ctx.fillStyle = 'rgba(29,27,46,0.55)';
+    ctx.fillRect(ix, iy + is * 0.18, is, is * 0.1);
+    ctx.fillRect(ix, iy + is * 0.72, is, is * 0.1);
+    ctx.fillStyle = '#fff3d6';
+    ctx.font = `900 ${Math.round(s * 0.24)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('TNT', x + s / 2, y + s * 0.5);
   } else if (ci === METEOR) {
     ctx.fillStyle = 'rgba(29,27,46,0.45)';
     for (const [ox, oy, rad] of [[0.38, 0.4, 0.1], [0.65, 0.62, 0.07], [0.4, 0.7, 0.05]]) {
@@ -280,6 +288,28 @@ export class Renderer {
       }
     }
 
+    // Динамит: в полёте рисуем саму шашку, а над лежащей — фитиль и обратный отсчёт
+    const dy = g.dyn;
+    if (dy && g.state !== 'over' && g.state !== 'won') {
+      const x0 = fx + dy.x * s, y0 = py(dy.y);
+      if (dy.state === 'fall') drawCell(ctx, x0, y0, s, DYN);
+      ctx.save();
+      ctx.strokeStyle = INK; ctx.lineWidth = Math.max(2, s * 0.09); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x0 + s * 0.5, y0 + s * 0.08); ctx.quadraticCurveTo(x0 + s * 0.48, y0 - s * 0.2, x0 + s * 0.68, y0 - s * 0.26); ctx.stroke();
+      const fl = 0.7 + 0.3 * Math.sin(t * 40);
+      ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(x0 + s * 0.7, y0 - s * 0.28, s * 0.13 * fl, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff5a32'; ctx.beginPath(); ctx.arc(x0 + s * 0.7, y0 - s * 0.28, s * 0.06, 0, Math.PI * 2); ctx.fill();
+      const n = Math.max(1, Math.ceil(dy.fuse));
+      ctx.font = `900 ${Math.round(s * (0.7 + 0.15 * (1 - (dy.fuse % 1))))}px system-ui, -apple-system, Roboto, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      ctx.lineWidth = s * 0.16; ctx.strokeStyle = INK;
+      const tyy = Math.max(fy + s * 0.5, y0 - s * 0.85);
+      ctx.strokeText(n, x0 + s / 2, tyy);
+      ctx.fillStyle = n <= 2 ? '#ff5a32' : '#ffd166';
+      ctx.fillText(n, x0 + s / 2, tyy);
+      ctx.restore();
+    }
+
     // Метеориты в полёте
     for (const mt of m.meteors) {
       if (mt.state !== 'fall') continue;
@@ -298,10 +328,14 @@ export class Renderer {
     }
 
     for (const fl of g.flashes) {
-      ctx.globalAlpha = Math.max(0, fl.life / 0.5);
+      ctx.globalAlpha = Math.max(0, Math.min(1, fl.life / 0.5));
       ctx.fillStyle = fl.color;
-      rr(ctx, fx + fl.x * s, py(fl.y), s, s, s * 0.25);
-      ctx.fill();
+      if (fl.r) { // вспышка взрыва: круг, расходящийся от шашки
+        ctx.beginPath(); ctx.arc(fx + (fl.x + 0.5) * s, py(fl.y) + s / 2, s * fl.r * (1.2 - fl.life), 0, Math.PI * 2); ctx.fill();
+      } else {
+        rr(ctx, fx + fl.x * s, py(fl.y), s, s, s * 0.25);
+        ctx.fill();
+      }
     }
     ctx.globalAlpha = 1;
 

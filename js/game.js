@@ -1,5 +1,5 @@
 // Одна партия (миссия): стакан, падающая фигура, очки, катаклизмы.
-import { W, HIDDEN, DIM, DIFF, NITRO_SEC, NITRO_SLOW, NITRO_FADE_STEP, NITRO_MIN_SEC, NITRO_RECOVER_ROWS } from './config.js';
+import { W, HIDDEN, DIM, DIFF, DYN, DYN_FUSE, DYN_R, DYN_FALL, NITRO_SEC, NITRO_SLOW, NITRO_FADE_STEP, NITRO_MIN_SEC, NITRO_RECOVER_ROWS } from './config.js';
 import * as B from './board.js';
 import { SHAPES, rotateCW, bounds, normalize, Randomizer } from './pieces.js';
 import { CataclysmManager } from './cataclysms.js';
@@ -51,6 +51,7 @@ export class Game {
     this.spawnAfterClear = false;
     this.pendingLineCheck = false;
     this.capsuleUsed = false;
+    this.dyn = null; // динамит: { x, y, state: 'fall' | 'set', fuse }
     this.piece = null;
     // Тревога 0..1: растёт со временем, падает за собранные линии.
     // Чем выше, тем чаще и злее катаклизмы и тем быстрее падают фигуры.
@@ -93,6 +94,80 @@ export class Game {
     this.sfx('nitro');
     this.addText(W / 2, DIM.HT - DIM.H + 2, this.endless ? `Азот +${sec} с` : 'Азот! Падение медленнее', '#9fe8ff');
     return true;
+  }
+
+  // ---------- Динамит ----------
+  canDynamite() { return !this.dyn && !this.endless && !this.isTutorial && (this.state === 'play' || this.state === 'clearing'); }
+
+  useDynamite() {
+    if (!this.canDynamite()) return false;
+    // Целится в самую высокую кучу, но с разбросом в колонку — хаотично, но почти всегда по делу.
+    let top = DIM.HT, best = [];
+    for (let x = 0; x < W; x++) {
+      let y = HIDDEN;
+      while (y < DIM.HT && !this.grid[y][x]) y++;
+      if (y < top) { top = y; best = [x]; } else if (y === top) best.push(x);
+    }
+    const x = Math.max(0, Math.min(W - 1, best[Math.floor(Math.random() * best.length)] + Math.floor(Math.random() * 3) - 1));
+    this.dyn = { x, y: 0, state: 'fall', fuse: DYN_FUSE, tick: DYN_FUSE };
+    this.sfx('fuse');
+    return true;
+  }
+
+  pieceAt(x, y) { const p = this.piece; return !!p && p.cells.some(([cx, cy]) => p.x + cx === x && p.y + cy === y); }
+
+  updateDyn(dt) {
+    const d = this.dyn;
+    if (!d) return;
+    d.fuse -= dt;
+    if (d.fuse < d.tick - 1) { d.tick = Math.ceil(d.fuse); if (d.fuse > 0) this.sfx('tick'); }
+    if (Math.random() < dt * 30) this.particles.push({ x: d.x + 0.62 + (Math.random() - 0.5) * 0.2, y: Math.floor(d.y) + 0.05, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 3, life: 0.35, max: 0.35, color: Math.random() < 0.5 ? '#ffd166' : '#ff8a3d', size: 0.08 });
+    if (d.state === 'fall') {
+      let cy = Math.floor(d.y);
+      while (cy >= 0 && this.grid[cy] && this.grid[cy][d.x]) cy--; // под ней что-то прилипло — приподнимаем
+      if (cy < 0) return this.explode(d.x, 0);
+      const next = Math.max(cy, d.y) + dt * DYN_FALL;
+      while (cy < Math.floor(next) && cy + 1 < DIM.HT && !this.grid[cy + 1][d.x] && !this.pieceAt(d.x, cy + 1)) cy++;
+      d.y = cy === Math.floor(next) ? next : cy;
+      if ((cy + 1 >= DIM.HT || this.grid[cy + 1][d.x]) && !this.pieceAt(d.x, cy)) {
+        this.grid[cy][d.x] = DYN; // легла — теперь это клетка стакана: на неё можно класть фигуры
+        d.state = 'set';
+        d.y = cy;
+        this.sfx('thud');
+        this.pendingLineCheck = true;
+      }
+    } else {
+      // Землетрясение, гравитация и выброс снизу двигают клетки — ищем, где шашка теперь.
+      let found = null;
+      for (let y = 0; y < DIM.HT && !found; y++) for (let x = 0; x < W; x++) if (this.grid[y][x] === DYN) { found = [x, y]; break; }
+      if (!found) { this.dyn = null; this.addText(W / 2, HIDDEN + 2, 'Фитиль погас', '#cfd3dc'); return; }
+      [d.x, d.y] = found;
+    }
+    if (d.fuse <= 0) this.explode(d.x, Math.floor(d.y));
+  }
+
+  explode(x, y) {
+    let n = 0;
+    for (let dy = -DYN_R; dy <= DYN_R; dy++) for (let dx = -DYN_R; dx <= DYN_R; dx++) {
+      if (dx * dx + dy * dy > DYN_R * DYN_R) continue;
+      const cx = x + dx, cy = y + dy;
+      if (cx < 0 || cx >= W || cy < 0 || cy >= DIM.HT || !this.grid[cy][cx]) continue;
+      this.burst(cx + 0.5, cy + 0.5, this.grid[cy][cx], 5);
+      this.grid[cy][cx] = 0;
+      n++;
+    }
+    for (let i = 0; i < 40; i++) {
+      const a = Math.random() * Math.PI * 2, v = 3 + Math.random() * 9, life = 0.4 + Math.random() * 0.5;
+      this.particles.push({ x: x + 0.5, y: y + 0.5, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2, life, max: life, color: ['#ffd166', '#ff8a3d', '#ff5a32', '#fff3b0'][i % 4], size: 0.12 + Math.random() * 0.2 });
+    }
+    this.flashes.push({ x, y, life: 0.6, color: '#ffb347', r: DYN_R + 0.5 });
+    this.dyn = null;
+    this.shake = 0.8;
+    this.sfx('boom');
+    B.chunkGravity(this.grid); // очков за взорванное нет, а вот линии, собравшиеся после обвала, — честные
+    this.fixOverlap();
+    this.pendingLineCheck = true;
+    this.onEvent('boom', n);
   }
 
   addScore(pts) {
@@ -245,6 +320,7 @@ export class Game {
 
   finishClear() {
     const rows = this.clearRows, n = rows.length;
+    const dynHit = this.dyn && this.dyn.state === 'set' && rows.includes(Math.floor(this.dyn.y)) ? [this.dyn.x, Math.floor(this.dyn.y)] : null;
     for (const r of rows) for (let x = 0; x < W; x++) this.burst(x + 0.5, r + 0.5, this.grid[r][x], 3);
     B.removeRows(this.grid, rows);
     const mult = this.multActive ? 2 : 1;
@@ -256,6 +332,7 @@ export class Game {
     this.addText(W / 2, cy, (mult > 1 ? '×2  ' : '') + '+' + pts, mult > 1 ? '#ffcf33' : '#ffffff');
     this.clearRows = null;
     this.state = 'play';
+    if (dynHit) { this.dyn.fuse = 0; this.dyn.state = 'gone'; this.explode(dynHit[0], dynHit[1]); this.addText(W / 2, dynHit[1], 'Сдетонировал!', '#ffd166'); }
     this.tut?.event('line', n);
     if (this.endless && this.nitro <= 0 && this.nitroFatigue > 0) {
       this.nitroRows += n;
@@ -298,6 +375,7 @@ export class Game {
   // Капсула времени: пустой стакан, очки и линии сохраняются.
   useCapsule() {
     this.capsuleUsed = true;
+    this.dyn = null;
     this.grid = B.makeGrid();
     this.pressure = Math.min(this.pressure, 0.3);
     this.cat.reset();
@@ -402,6 +480,7 @@ export class Game {
     if (this.nitro > 0) { this.nitro = Math.max(0, this.nitro - dt); if (!this.nitro) this.sfx('nitroEnd'); }
     if (this.relief > 0) this.relief = Math.max(0, this.relief - dt / 10);
     this.cat.update(dt);
+    this.updateDyn(dt);
     this.tut?.update(dt);
     if (this.state !== 'play') return;
     if (this.state !== 'play') return;

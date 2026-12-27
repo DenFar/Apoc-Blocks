@@ -148,6 +148,9 @@ export function sfx(name) {
     case 'morph': tone(880, 0.12, 'square', 0.06, 440); tone(1320, 0.1, 'triangle', 0.05, null, 0.06); break;
     case 'intercept': noise(0.25, 0.3, 'bandpass', 2500, 0, 600); [784, 1175].forEach((f, i) => tone(f, 0.12, 'square', 0.07, null, i * 0.07)); break;
     case 'nitro': noise(0.9, 0.35, 'highpass', 5000, 0, 1500, 0.02); tone(1600, 0.5, 'sine', 0.06, 2400); break;
+    case 'fuse': noise(0.6, 0.25, 'highpass', 3500, 0, 2000, 0.01); break;
+    case 'tick': tone(1250, 0.04, 'square', 0.06); break;
+    case 'boom': noise(1.4, 0.9, 'lowpass', 900, 0, 60, 0.002); tone(70, 0.9, 'sine', 0.5, 28); noise(0.25, 0.5, 'bandpass', 1800); break;
     case 'nitroEnd': tone(1200, 0.25, 'triangle', 0.06, 500); break;
     case 'click': tone(520, 0.05, 'triangle', 0.08); break;
     case 'build': [392, 523, 659].forEach((f, i) => tone(f, 0.12, 'square', 0.07, null, i * 0.07)); noise(0.15, 0.2, 'bandpass', 1500); break;

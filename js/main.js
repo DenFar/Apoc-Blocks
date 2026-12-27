@@ -5,8 +5,8 @@ import { initAudio, resumeAudio, setAudioSettings, setMusicMode, setMusicIntensi
 import { bindInput } from './input.js';
 import * as M from './meta.js';
 import { CAT_INFO, availableFor, newThreatFor, nextThreatIn, UNLOCK } from './cataclysms.js';
-import { ICONS, dogSVG, dogSuitSVG, dogFrozenSVG, dogPortalSVG, dogStairsSVG, dogDigSVG } from './icons.js';
-import { setRows, FORCED_AD, DIFF, NITRO_DAILY, NITRO_AD, NITRO_AD_PER_DAY, NITRO_PACK, LOSS_RES_SHARE, LOSS_GRACE_STREAK, WHEEL, WHEEL_FREE, WHEEL_ADS, CAPSULE_PACK } from './config.js';
+import { ICONS, dogSVG, dogSuitSVG, dogFrozenSVG, dogPortalSVG, dogStairsSVG, dogDigSVG, dogTntSVG } from './icons.js';
+import { setRows, FORCED_AD, DIFF, NITRO_DAILY, NITRO_AD, NITRO_AD_PER_DAY, NITRO_PACK, LOSS_RES_SHARE, LOSS_GRACE_STREAK, WHEEL, WHEEL_FREE, WHEEL_ADS, CAPSULE_PACK, DYN_PACK, DIM } from './config.js';
 
 const $ = s => document.querySelector(s);
 const DEBUG = new URLSearchParams(location.search).has('debug');
@@ -25,7 +25,7 @@ const canVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate 
 const HAPTIC = {
   lock: 8, drop: 18, thud: 15, clear1: 30, clear2: 40, clear3: 50, clear4: [40, 30, 60],
   alarm: [60, 50, 60], quake: [220, 80, 220], impact: 45, thump: 45, zap: 20, burn: 80,
-  intercept: [20, 30, 20], warp: 30, over: [100, 60, 250], win: [40, 40, 40, 40, 80],
+  intercept: [20, 30, 20], boom: [80, 40, 160], warp: 30, over: [100, 60, 250], win: [40, 40, 40, 40, 80],
 };
 function haptic(name) {
   if (!meta.vibrate || !canVibrate || !HAPTIC[name]) return;
@@ -60,6 +60,46 @@ function useNitro() {
 }
 $('#nitroBtn').addEventListener('pointerdown', e => { e.preventDefault(); useNitro(); });
 window.addEventListener('keydown', e => { if (e.code === 'KeyN') useNitro(); });
+
+// ---------- Динамит ----------
+$('#dynBtn .ic').innerHTML = ICONS.dynamite;
+function useDynamite() {
+  if (!game || save.dynamite <= 0 || !game.useDynamite()) return;
+  $('#dynBtn').classList.remove('intro');
+  save.dynamite--;
+  save.dynUsed = (save.dynUsed || 0) + 1;
+  persist();
+  checkAch();
+}
+$('#dynBtn').addEventListener('pointerdown', e => { e.preventDefault(); useDynamite(); });
+window.addEventListener('keydown', e => { if (e.code === 'KeyT') useDynamite(); });
+
+function dynHud() {
+  const g = game, on = g && !g.isTutorial && !g.endless && (save.dynamite > 0 || g.dyn);
+  $('#dynBtn').classList.toggle('hidden', !on);
+  if (!on) return;
+  $('#dynCount').textContent = save.dynamite;
+  $('#dynTime').textContent = g.dyn ? Math.max(1, Math.ceil(g.dyn.fuse)) + 'с' : '';
+  $('#dynBtn').classList.toggle('active', !!g.dyn);
+  $('#dynBtn').disabled = save.dynamite <= 0 || !g.canDynamite();
+}
+
+// Знакомство: одна шашка в подарок, когда стакан впервые забит наполовину (с третьей миссии).
+function dynIntro() {
+  const g = game;
+  if (!g || g.state !== 'play' || g.isTutorial || g.endless || save.dynGift || save.mission < 2 || g.freeRows() > DIM.H / 2) return;
+  save.dynGift = true;
+  save.dynamite++;
+  persist();
+  g.pause();
+  show(`
+    <div class="coach-ic">${ICONS.dynamite}</div>
+    <h2>Держи динамит!</h2>
+    <p>Стакан забивается — самое время. Жми на шашку вверху: она упадёт на самую высокую кучу и через 5 секунд разнесёт всё вокруг в радиусе двух клеток. Фигуры можно класть прямо на неё.</p>
+    <p class="muted">Очков за взрыв нет — только свободное место. Больше динамита — джекпот колеса фортуны или магазин.</p>
+    <button class="btn big" id="bGotIt">Попробовать</button>
+  `, () => on('#bGotIt', () => { hide(); g.resume(); $('#dynBtn').classList.add('intro'); }));
+}
 
 function nitroHud() {
   const g = game, on = g && !g.isTutorial;
@@ -96,6 +136,8 @@ function frame(now) {
     alarm(game.pressure, game.boosted, game.d.boostAt);
     if (game.boosted && game.state === 'play') coach('boost');
     nitroHud();
+    dynHud();
+    dynIntro();
     setMusicIntensity(game.pressure);
     tip();
     document.body.classList.toggle('morphing', game.morphing);
@@ -177,6 +219,7 @@ function resetHud() {
   $('#mult').classList.add('hidden');
   $('#ready').classList.add('hidden');
   $('#nitroBtn').classList.add('hidden');
+  $('#dynBtn').classList.add('hidden');
   alarm(0, false);
   setMusicMode('menu');
   setMusicIntensity(0);
@@ -277,6 +320,7 @@ function renderStock() {
   $('#stock').innerHTML = `
     <div class="stk"><span class="si">${ICONS.nitro}</span><b>${save.nitro}</b><small>азот</small></div>
     <div class="stk"><span class="si">${ICONS.capsule}</span><b>${save.capsules}</b><small>капсулы</small></div>
+    ${save.dynGift ? `<div class="stk"><span class="si">${ICONS.dynamite}</span><b>${save.dynamite}</b><small>динамит</small></div>` : ''}
     <button class="stk stk-btn" id="sWheel"><span class="si">${ICONS.wheel}</span><small>колесо</small>${st.free > 0 ? '<i class="dot"></i>' : ''}</button>
     <button class="stk stk-btn" id="sShop"><span class="si">${ICONS.shop}</span><small>магазин</small></button>`;
   $('#sWheel').addEventListener('click', () => { sfx('click'); showWheel(showReady); });
@@ -293,6 +337,7 @@ const PRIZE = {
   res: { icon: 'res', color: '#ffb85c', name: n => `${n} ресурсов` },
   nitro: { icon: 'nitro', color: '#a8e6ff', name: n => `азот ×${n}` },
   cap: { icon: 'capsule', color: '#d9c6ff', name: n => `капсула времени ×${n}` },
+  dyn: { icon: 'dynamite', color: '#ffb3b3', name: n => `динамит ×${n}` },
 };
 
 function wheelSVG() {
@@ -300,9 +345,11 @@ function wheelSVG() {
   const pt = (a, r) => { const t = (a - 90) * Math.PI / 180; return [r * Math.cos(t), r * Math.sin(t)]; };
   return `<svg viewBox="-108 -108 216 216">${WHEEL.map((w, i) => {
     const [x0, y0] = pt(i * step, R), [x1, y1] = pt((i + 1) * step, R), mid = i * step + step / 2;
-    const fill = w.jackpot ? '#ffd166' : PRIZE[w.t].color;
-    const icon = ICONS[PRIZE[w.t].icon].replace('<svg viewBox="0 0 24 24">', '<svg x="-10" y="-22" width="20" height="20" viewBox="0 0 24 24">');
+    const fill = w.jackpot ? '#ffbe0b' : PRIZE[w.t].color; // джекпот — золотой, со звёздочками
+    const z = w.jackpot ? 26 : 20;
+    const icon = ICONS[PRIZE[w.t].icon].replace('<svg viewBox="0 0 24 24">', `<svg x="${-z / 2}" y="${-z - 2}" width="${z}" height="${z}" viewBox="0 0 24 24">`);
     return `<path d="M0 0 L${x0.toFixed(1)} ${y0.toFixed(1)} A${R} ${R} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)} Z" fill="${fill}" stroke="#1d1b2e" stroke-width="2.5"/>
+      ${w.jackpot ? `<g transform="rotate(${mid})"><path d="M-6 -90 l2 -5 2 5 5 2 -5 2 -2 5 -2 -5 -5 -2z M8 -40 l1.5 -4 1.5 4 4 1.5 -4 1.5 -1.5 4 -1.5 -4 -4 -1.5z M-12 -45 l1.2 -3 1.2 3 3 1.2 -3 1.2 -1.2 3 -1.2 -3 -3 -1.2z" fill="#fff"/></g>` : ''}
       <g transform="rotate(${mid}) translate(0 -66)">${icon}<text y="12" text-anchor="middle" font-size="${w.jackpot ? 17 : 15}" font-weight="900" fill="#1d1b2e">${w.t === 'res' ? w.n : '×' + w.n}</text></g>`;
   }).join('')}<circle r="${R}" fill="none" stroke="#1d1b2e" stroke-width="5"/><circle r="15" fill="#ff5a32" stroke="#1d1b2e" stroke-width="4"/></svg>`;
 }
@@ -344,6 +391,7 @@ function spin(back) {
     if (w.t === 'res') save.res += w.n;
     if (w.t === 'nitro') save.nitro += w.n;
     if (w.t === 'cap') save.capsules += w.n;
+    if (w.t === 'dyn') { save.dynamite += w.n; save.dynGift = true; }
     persist();
     if (wheelState().free + wheelState().ads <= 0) { meta.adFreeDay = todayStr(); persistMeta(); }
     sfx(w.jackpot ? 'win' : 'build');
@@ -360,10 +408,12 @@ function showShop(back) {
     <div class="nitro-row">
       <span class="ni">${ICONS.nitro}</span><span><b>Азот: ${save.nitro}</b></span>
       <span class="ni">${ICONS.capsule}</span><span><b>Капсулы: ${save.capsules}</b></span>
+      <span class="ni">${ICONS.dynamite}</span><span><b>Динамит: ${save.dynamite}</b></span>
     </div>
     <div class="shop">
       <div class="item"><span class="ni">${ICONS.nitro}</span><span><b>Азот ×${NITRO_AD}</b><small>за рекламу · ${left} из ${NITRO_AD_PER_DAY} сегодня</small></span><button class="btn small ad" id="bNAd" ${left > 0 ? '' : 'disabled'}>Смотреть</button></div>
       <div class="item"><span class="ni">${ICONS.nitro}</span><span><b>Азот ×${NITRO_PACK}</b><small>пак</small></span><button class="btn small" id="bNPack">Купить</button></div>
+      <div class="item"><span class="ni">${ICONS.dynamite}</span><span><b>Динамит ×${DYN_PACK}</b><small>расчистить стакан, когда прижало</small></span><button class="btn small" id="bDPack">Купить</button></div>
       <div class="item"><span class="ni">${ICONS.capsule}</span><span><b>Капсулы времени ×${CAPSULE_PACK}</b><small>отмена проигрыша без рекламы</small></span><button class="btn small" id="bCPack">Купить</button></div>
       <div class="item"><span class="ni">${ICONS.pause}</span><span><b>Без обязательной рекламы</b><small>навсегда. Ролики за награды остаются — по твоему желанию</small></span>${meta.noAds ? '<span class="maxed">Куплено</span>' : '<button class="btn small" id="bNoAds">Купить</button>'}</div>
     </div>
@@ -374,6 +424,7 @@ function showShop(back) {
     on('#bNAd', () => showAd(() => { save.nitroAds++; save.nitro += NITRO_AD; persist(); showShop(back); }));
     on('#bNPack', () => buy('', () => { save.nitro += NITRO_PACK; }));
     on('#bCPack', () => buy('', () => { save.capsules += CAPSULE_PACK; }));
+    on('#bDPack', () => buy('', () => { save.dynamite += DYN_PACK; save.dynGift = true; }));
     on('#bNoAds', () => buy('', () => { meta.noAds = true; }));
   });
 }
@@ -514,6 +565,8 @@ const ACHS = [
     goal: 12262, count: s => s.digTotal || 0, done: s => (s.digTotal || 0) >= 12262 },
   { id: 'hell_freezes', name: 'Hell Freezes Over', art: () => dogFrozenSVG, desc: 'Использовано 100 капсул жидкого азота.',
     goal: 100, count: s => s.nitroUsed || 0, done: s => (s.nitroUsed || 0) >= 100 },
+  { id: 'tnt', name: 'T.N.T.', art: () => dogTntSVG, desc: 'Взорвано 100 шашек динамита.',
+    goal: 100, count: s => s.dynUsed || 0, done: s => (s.dynUsed || 0) >= 100 },
   { id: 'ill_be_back', name: "I'll be back", art: () => dogPortalSVG, desc: 'Использовано 100 капсул времени.',
     goal: 100, count: s => s.capsulesUsed || 0, done: s => (s.capsulesUsed || 0) >= 100 },
 ];
@@ -672,6 +725,7 @@ function showHelp() {
       <li>Во время <b>гравитационной аномалии</b> фигура может перестроиться на лету. Пока она дрожит, она не падает и не прилипает, а кнопки вниз не работают.</li>
       <li><b>Проигрыш</b> на «Нормально» выводит из строя одну защиту на следующую миссию, на «Сложно» ещё и забирает 10% ресурсов на ремонт. Капсула времени отменяет проигрыш вместе с последствиями. Третий проигрыш подряд — без последствий.</li>
       <li><b>Жидкий азот</b> (снежинка вверху, клавиша N): 30 секунд фигуры падают в 1,6 раза медленнее. На сдвиги вбок и метеориты не действует. ${NITRO_DAILY} капсулы в день бесплатно.</li>
+      <li><b>Динамит</b> (красная шашка вверху, клавиша T): падает на самую высокую кучу и через 5 секунд взрывает всё в радиусе двух клеток. Очков за взорванное нет, зато линии, сложившиеся после обвала, засчитываются. На поле — одна шашка за раз, в рытье не работает.</li>
       <li><b>Тревога</b> растёт, пока ты не собираешь линии. Чем она выше, тем чаще катаклизмы и быстрее падают фигуры, а за отметкой 70% катаклизмы ещё и сильнее. Линия снимает тревогу, но линия под ×2 — вдвое слабее.</li>
       <li>Собери нужное число линий, получи ресурсы и строй защиту: она ослабляет катаклизмы.</li>
     </ul>
