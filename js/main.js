@@ -865,7 +865,8 @@ function forcedAdDue() {
   const F = FORCED_AD;
   return meta.playedCount > F.graceMissions          // первые миссии после установки — без неё (счётчик общий на все слоты)
     && meta.sinceForced >= F.everyMissions
-    && Date.now() - meta.lastForced >= F.minGapMin * 60e3;
+    && Date.now() - meta.lastForced >= F.minGapMin * 60e3
+    && Date.now() - meta.lastRewarded >= F.minGapMin * 60e3; // сразу после добровольного ролика — никогда
 }
 
 // Есть ли сейчас право не смотреть.
@@ -884,7 +885,7 @@ function afterMission(next, lost = false) {
   meta.sinceForced++;
   if (forcedAdExempt()) { meta.adDebt = 0; persistMeta(); return next(); } // купил, колесо, сделка — долг прощён
   const due = forcedAdDue();
-  const payDebt = !lost && meta.adDebt > 0 && Date.now() - meta.lastForced >= FORCED_AD.minGapMin * 60e3;
+  const payDebt = !lost && meta.adDebt > 0 && Date.now() - Math.max(meta.lastForced, meta.lastRewarded) >= FORCED_AD.minGapMin * 60e3;
   if (!due && !payDebt) { persistMeta(); return next(); }
   meta.sinceForced = 0; // и долг, и плановый показ — дальше расписание считается от этого момента
   if (lost) { // подошёл показ, но человек только что проиграл
@@ -932,7 +933,7 @@ function showCheer(next) {
 
 // credit: добровольный ролик за награду гасит один будущий принудительный показ (у роликов сделки — нет, за них сутки тишины).
 function showAd(done, title = 'Реклама', text = 'Здесь будет ролик рекламной сети', credit = true) {
-  if (title === 'Реклама') { meta.lastRewarded = Date.now(); if (credit) meta.adCredits++; persistMeta(); }
+  if (title === 'Реклама') { meta.lastRewarded = Date.now(); if (credit) { if (meta.adDebt > 0) meta.adDebt--; else meta.adCredits++; } persistMeta(); } // сначала гасим долг
   const el = $('#ad');
   el.classList.remove('hidden');
   let n = 3;
