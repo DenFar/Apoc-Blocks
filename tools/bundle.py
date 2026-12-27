@@ -20,6 +20,7 @@ js = '\n'.join(parts)
 html = (root/'index.html').read_text()
 css = (root/'css'/'style.css').read_text()
 html = html.replace('<link rel="stylesheet" href="css/style.css">', f'<style>\n{css}\n</style>')
-html = html.replace('<script type="module" src="js/main.js"></script>', f'<script>\n"use strict";\n{js}\n</script>')
+dbg = 'window.__FORCE_DEBUG = true;\n' if '--debug' in sys.argv else ''
+html = html.replace('<script type="module" src="js/main.js"></script>', f'<script>\n"use strict";\n{dbg}{js}\n</script>')
 out.write_text(html)
 print(out, len(html))

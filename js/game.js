@@ -52,6 +52,7 @@ export class Game {
     this.spawnAfterClear = false;
     this.pendingLineCheck = false;
     this.capsuleUsed = false;
+    this.demoWait = null; // идёт показ расходника: 'nitro' | 'dyn'
     this.dyn = null; // динамит: { x, y, state: 'fall' | 'set', fuse }
     this.piece = null;
     // Тревога 0..1: растёт со временем, падает за собранные линии.

@@ -9,7 +9,7 @@ import { ICONS, dogSVG, dogSuitSVG, dogFrozenSVG, dogPortalSVG, dogStairsSVG, do
 import { setRows, setDims, FORCED_AD, DIFF, NITRO_DAILY, NITRO_AD, NITRO_AD_PER_DAY, NITRO_PACK, LOSS_RES_SHARE, LOSS_GRACE_STREAK, WHEEL, WHEEL_FREE, WHEEL_ADS, CAPSULE_PACK, DYN_PACK, DIM } from './config.js';
 
 const $ = s => document.querySelector(s);
-const DEBUG = new URLSearchParams(location.search).has('debug');
+const DEBUG = new URLSearchParams(location.search).has('debug') || window.__FORCE_DEBUG === true; // отладочная сборка включает панель сама
 
 let meta = M.loadMeta();
 let save = M.loadSlot(meta.current) || M.defaults();
@@ -52,7 +52,9 @@ $('#pauseBtn').addEventListener('click', togglePause);
 $('#nitroBtn .ic').innerHTML = ICONS.nitro;
 function useNitro() {
   if (!game || game.isTutorial || save.nitro <= 0) return;
+  if (game.demoWait === 'nitro') endDemo();
   if (!game.useNitro()) return;
+  $('#nitroBtn').classList.remove('intro');
   save.nitro--;
   save.nitroUsed = (save.nitroUsed || 0) + 1;
   persist();
@@ -65,8 +67,8 @@ window.addEventListener('keydown', e => { if (e.code === 'KeyN') useNitro(); });
 $('#dynBtn .ic').innerHTML = ICONS.dynamite;
 function useDynamite() {
   if (!game || save.dynamite <= 0) return;
-  const demo = !!game.dynWait;
-  if (demo) { game.dynWait = false; $('#dynDemo').classList.add('hidden'); game.resume(); }
+  const demo = game.demoWait === 'dyn';
+  if (demo) endDemo();
   if (!game.useDynamite(demo)) return;
   $('#dynBtn').classList.remove('intro');
   save.dynamite--;
@@ -84,27 +86,52 @@ function dynHud() {
   $('#dynCount').textContent = save.dynamite;
   $('#dynTime').textContent = g.dyn ? Math.max(1, Math.ceil(g.dyn.fuse)) + 'с' : '';
   $('#dynBtn').classList.toggle('active', !!g.dyn);
-  $('#dynBtn').disabled = save.dynamite <= 0 || (!g.canDynamite() && !g.dynWait);
+  $('#dynBtn').disabled = save.dynamite <= 0 || (!g.canDynamite() && g.demoWait !== 'dyn');
 }
 
-// Знакомство: одна шашка в подарок, когда стакан впервые забит наполовину (с третьей миссии).
-// Всё замирает, и игра ждёт, пока игрок нажмёт мигающую шашку. Угроз в этот момент нет и не будет, пока шашка не рванёт.
+// ---------- Знакомство с расходниками: единый формат ----------
+// Всё замирает, кнопка расходника мигает, над стаканом табличка со стрелкой. Пауза и подсказки отключены;
+// игра идёт дальше только после нажатия на эту кнопку. Начинается лишь в затишье — без катаклизмов.
+const calm = g => g && g.state === 'play' && !g.isTutorial && !g.endless && !g.demoWait && g.cat.phase === 'idle' && !g.dyn && !g.piece?.bite;
+function startDemo(kind, btnSel, icon, title, text) {
+  const g = game;
+  g.pause();
+  g.demoWait = kind;
+  nitroHud(); dynHud();
+  const btn = $(btnSel);
+  btn.classList.remove('hidden');
+  btn.disabled = false;
+  btn.classList.add('intro');
+  const r = btn.getBoundingClientRect();
+  const el = $('#dynDemo');
+  el.innerHTML = `<div class="dd-arrow" style="left:${r.left + r.width / 2}px;top:${r.bottom + 6}px"></div><div class="dd-card" style="top:${r.bottom + 50}px"><div class="coach-ic">${ICONS[icon]}</div><b>${title}</b><span>${text}</span></div>`;
+  el.classList.remove('hidden');
+}
+function endDemo() {
+  game.demoWait = null;
+  $('#dynDemo').classList.add('hidden');
+  game.resume();
+}
+
+// Динамит: одна шашка в подарок, когда стакан впервые забит наполовину (с третьей миссии).
+// Показной бросок мощный и точный; угроз нет, пока шашка не рванёт.
 function dynIntro() {
   const g = game;
-  if (!g || g.state !== 'play' || g.isTutorial || g.endless || save.dynGift || save.mission < 2 || g.freeRows() > DIM.H / 2) return;
-  if (g.cat.phase !== 'idle' || g.dyn || g.piece?.bite) return; // дождёмся затишья
+  if (!calm(g) || save.dynGift || save.mission < 2 || g.freeRows() > DIM.H / 2) return;
   save.dynGift = true;
   save.dynamite++;
   persist();
-  g.pause();
-  g.dynWait = true;
-  dynHud();
-  $('#dynBtn').classList.remove('hidden');
-  $('#dynBtn').classList.add('intro');
-  const r = $('#dynBtn').getBoundingClientRect();
-  const el = $('#dynDemo');
-  el.innerHTML = `<div class="dd-arrow" style="left:${r.left + r.width / 2}px;top:${r.bottom + 6}px"></div><div class="dd-card" style="top:${r.bottom + 50}px"><div class="coach-ic">${ICONS.dynamite}</div><b>Стакан забивается — пора рвануть!</b><span>Держи динамит. Жми на мигающую шашку.</span></div>`;
-  el.classList.remove('hidden');
+  startDemo('dyn', '#dynBtn', 'dynamite', 'Стакан забивается — пора рвануть!', 'Держи динамит. Жми на мигающую шашку.');
+}
+
+// Азот: со второй миссии, когда стакан впервые заполнен на треть. Если капсул нет — одна в подарок.
+function nitroIntro() {
+  const g = game;
+  if (!calm(g) || save.nitroIntro || save.mission < 1 || g.freeRows() > DIM.H * 0.67) return;
+  save.nitroIntro = true;
+  if (save.nitro <= 0) save.nitro = 1;
+  persist();
+  startDemo('nitro', '#nitroBtn', 'nitro', 'Фигуры разогнались — остуди их!', `Жидкий азот на ${30} секунд замедлит падение. Жми на мигающую снежинку. Каждый день — ${NITRO_DAILY} капсулы бесплатно.`);
 }
 
 function nitroHud() {
@@ -143,6 +170,7 @@ function frame(now) {
     if (game.boosted && game.state === 'play') coach('boost');
     nitroHud();
     dynHud();
+    nitroIntro();
     dynIntro();
     setMusicIntensity(game.pressure);
     tip();
@@ -886,7 +914,7 @@ const COACH = {
 };
 
 function coach(key) {
-  if (game && (game.dynWait || game.dynDemo)) return; // не перебиваем показ динамита
+  if (game && (game.demoWait || game.dynDemo)) return; // не перебиваем показ расходника
   if (isArk() && COACH[key + '_ark']) key += '_ark'; // в ковчеге у общих угроз свои защиты
   if (!meta.adaptiveTut || !game || game.isTutorial || save.seen.includes(key)) return;
   save.seen.push(key);
@@ -955,11 +983,15 @@ function showResult(r) {
     save.pure = false; // проигрыш закрывает «Over the top!», даже если потом спасла капсула
     persist();
     const pen = planLossPenalty(r.diff);
+    // Капсула времени: при первом проигрыше — одна в подарок, и кнопка мигает, как у других расходников.
+    const capGift = !save.capGift && !game.capsuleUsed;
+    if (capGift) { save.capGift = true; save.capsules++; persist(); }
     show(`
       <h2>${isArk() ? 'Ковчег черпнул бортом!' : 'Бункер завален!'}</h2>
       <div class="score-big">${r.score}</div>
       <div class="muted">очков · линий: ${r.lines} из ${game.target} · ${dname}</div>
-      ${game.capsuleUsed ? '' : `${save.capsules > 0 ? `<button class="btn cap" id="bCapItem">Капсула времени · у тебя ${save.capsules}<br><small>пустой стакан, очки сохраняются</small></button>` : ''}
+      ${capGift ? `<div class="notice gift"><span class="ni">${ICONS.capsule}</span><span><b>Не беда — держи капсулу времени!</b><br>Она отмотает время: стакан опустеет, а очки и линии останутся. Жми на мигающую кнопку.</span></div>` : ''}
+      ${game.capsuleUsed ? '' : `${save.capsules > 0 ? `<button class="btn cap ${capGift ? 'intro' : ''}" id="bCapItem">Капсула времени · у тебя ${save.capsules}<br><small>пустой стакан, очки сохраняются</small></button>` : ''}
       <button class="btn ad" id="bCapsule">Капсула времени за рекламу<br><small>пустой стакан, очки сохраняются</small></button>`}
       <button class="btn" id="bHalf">Забрать половину: +${half}</button>
       ${penaltyText(pen)}
@@ -1064,7 +1096,7 @@ function showAd(done, title = 'Реклама', text = 'Здесь будет р
 }
 
 function togglePause() {
-  if (!game || game.dynWait) return; // во время показа динамита пауза не нужна — игра и так стоит
+  if (!game || game.demoWait) return; // во время показа расходника пауза не нужна — игра и так стоит
   if (game.state === 'paused') { hide(); game.resume(); return; }
   if (game.state !== 'play' && game.state !== 'clearing') return;
   game.pause();
@@ -1091,19 +1123,53 @@ document.addEventListener('visibilitychange', () => {
 
 // Отладочная панель: ?debug в адресе.
 if (DEBUG) {
+  // Отладочная панель: свёрнута в кнопку 🛠 в левом нижнем углу, чтобы не мешать игре.
+  const tog = document.createElement('button');
+  tog.id = 'dbgToggle';
+  tog.textContent = '🛠';
+  document.body.appendChild(tog);
   const p = document.createElement('div');
   p.id = 'debug';
-  p.innerHTML = Object.keys(CAT_INFO).map(k => `<button data-k="${k}">${CAT_INFO[k].name}</button>`).join('')
-    + '<button data-k="win">Победа</button><button data-k="res">+1000 рес.</button><button data-k="ad">Принуд. реклама</button>';
+  p.className = 'hidden';
   document.body.appendChild(p);
+  const full = list => Object.fromEntries(list.map(m => [m.id, M.MAX_LVL]));
+  const leaveGame = () => { if (game) { game.state = 'over'; game = null; } hide(); };
+  const B = (k, t) => `<button data-k="${k}">${t}</button>`;
+  const render = () => {
+    const threats = game ? Object.keys(CAT_INFO).filter(k => availableFor(99, game.endless ? 1 : game.act).includes(k)) : [];
+    p.innerHTML = `
+      <div class="dbg-head"><b>Отладка</b> · ${isArk() ? 'Акт II' : 'Акт I'}, миссия ${save.mission + 1}, ресурсы ${save.res}</div>
+      <div class="dbg-sec"><i>Акты</i>${B('a1new', 'Акт I с нуля')}${B('a1done', 'Акт I: бункер готов')}${B('a2new', 'Акт II с нуля')}${B('a2done', 'Акт II: ковчег готов')}</div>
+      <div class="dbg-sec"><i>Миссия</i>${B('m-5', '−5')}${B('m-1', '−1')}${B('m+1', '+1')}${B('m+5', '+5')}${B('m15', '№16')}${B('m20', '№21')}</div>
+      <div class="dbg-sec"><i>Запасы</i>${B('res', '+1000 рес.')}${B('nit', '+5 азота')}${B('cap', '+5 капсул')}${B('dyn', '+5 динамита')}</div>
+      <div class="dbg-sec"><i>Знакомства</i>${B('intro', 'Сбросить знакомства и подсказки')}${B('ad', 'Принуд. реклама')}</div>
+      ${game ? `<div class="dbg-sec"><i>В игре</i>${B('win', 'Почти победа')}${B('fill', 'Забить стакан наполовину')}${threats.map(k => B('cat:' + k, CAT_INFO[k].name)).join('')}</div>` : ''}`;
+  };
+  tog.addEventListener('click', () => { render(); p.classList.toggle('hidden'); });
   p.addEventListener('click', e => {
     const k = e.target.dataset.k;
     if (!k) return;
-    if (k === 'res') { save.res += 1000; persist(); if (!game) showMenu(); return; }
-    if (k === 'ad') { Object.assign(meta, { playedCount: 99, sinceForced: 99, lastForced: 0, adCredits: 0, adDebt: 0, amnestyUntil: 0, adFreeDay: '', purchaseDay: '', noAds: false }); persistMeta(); afterMission(showMenu); return; }
+    const toMenu = () => { leaveGame(); persist(); showMenu(); p.classList.add('hidden'); };
+    if (k === 'a1new') { Object.assign(save, { act: 1, bunker: null, mission: 0, modules: Object.fromEntries(M.MODULES.map(m => [m.id, 0])), met: [], damaged: null }); return toMenu(); }
+    if (k === 'a1done') { Object.assign(save, { act: 1, bunker: null, mission: 30, modules: full(M.MODULES), met: [...UNLOCK], damaged: null }); return toMenu(); }
+    if (k === 'a2new' || k === 'a2done') {
+      if (isArk()) Object.assign(save, { act: 1, mission: 30, modules: full(M.MODULES), met: [...UNLOCK] });
+      else Object.assign(save, { mission: Math.max(save.mission, 30), modules: full(M.MODULES), met: [...UNLOCK] });
+      M.startArk(save);
+      if (k === 'a2done') Object.assign(save, { mission: 25, modules: full(M.ARK_MODULES), met: availableFor(99, 2) });
+      return toMenu();
+    }
+    if (k[0] === 'm') { save.mission = k === 'm15' ? 15 : k === 'm20' ? 20 : Math.max(0, save.mission + +k.slice(1)); return toMenu(); }
+    if (k === 'res') { save.res += 1000; return toMenu(); }
+    if (k === 'nit') { save.nitro += 5; persist(); render(); return; }
+    if (k === 'cap') { save.capsules += 5; persist(); render(); return; }
+    if (k === 'dyn') { save.dynamite += 5; save.dynGift = true; persist(); render(); return; }
+    if (k === 'intro') { Object.assign(save, { seen: [], dynGift: false, nitroIntro: false, capGift: false }); persist(); render(); return; }
+    if (k === 'ad') { Object.assign(meta, { playedCount: 99, sinceForced: 99, lastForced: 0, adCredits: 0, adDebt: 0, amnestyUntil: 0, adFreeDay: '', purchaseDay: '', noAds: false }); persistMeta(); p.classList.add('hidden'); leaveGame(); afterMission(showMenu); return; }
     if (!game) return;
     if (k === 'win') { game.lines = game.target - 1; return; }
-    game.cat.force(k);
+    if (k === 'fill') { const H = game.grid.length; for (let y = H - Math.floor(DIM.H / 2); y < H; y++) for (let x = 0; x < DIM.W; x++) game.grid[y][x] = (x + y) % 9 ? 1 + ((x + y) % 7) : 0; return; }
+    if (k.startsWith('cat:')) { p.classList.add('hidden'); game.cat.force(k.slice(4)); }
   });
   window.__save = () => save;
   window.__meta = () => meta;

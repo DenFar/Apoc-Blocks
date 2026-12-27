@@ -306,8 +306,12 @@ body.ready #stock { display: flex; }
 .adbox b { font-size: 26px; }
 .adbox .cd { font-size: 40px; font-weight: 900; }
 
-#debug { position: fixed; z-index: 30; top: 60px; left: 2px; right: 2px; display: flex; flex-wrap: wrap; gap: 3px; pointer-events: none; }
-#debug button { pointer-events: auto; font-size: 10px; padding: 3px 5px; opacity: .8; }
+#dbgToggle { position: fixed; z-index: 60; left: 6px; bottom: calc(6px + env(safe-area-inset-bottom)); width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--ink); background: #fff3d6; font-size: 18px; line-height: 1; padding: 0; opacity: .85; }
+#debug { position: fixed; z-index: 59; left: 6px; right: 6px; bottom: calc(46px + env(safe-area-inset-bottom)); max-height: 70vh; overflow: auto; background: rgba(255,243,214,.97); color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; padding: 8px; font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
+#debug.hidden { display: none; }
+#debug .dbg-sec { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+#debug .dbg-sec i { font-style: normal; font-weight: 800; width: 100%; font-size: 11px; opacity: .7; }
+#debug button { font-size: 12px; padding: 5px 8px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; color: var(--ink); }
 @media (max-width: 360px) {
   .title { font-size: 24px; }
   .title span { font-size: 32px; }
@@ -345,3 +349,10 @@ body.ready #stock { display: flex; }
 body:has(#dynDemo:not(.hidden)) #dynBtn { position: relative; z-index: 36; }
 .icon-btn.dyn.intro { animation: dynBlink .45s ease-in-out infinite alternate; }
 @keyframes dynBlink { from { transform: scale(1); box-shadow: 0 0 0 0 #ffd166; background: #ffd0d0; } to { transform: scale(1.18); box-shadow: 0 0 0 6px #ffd166, 0 0 22px #ff5a32; background: #ff8a8a; } }
+
+.icon-btn.nitro.intro { animation: nitroBlink .45s ease-in-out infinite alternate; }
+@keyframes nitroBlink { from { transform: scale(1); box-shadow: 0 0 0 0 #9fe8ff; } to { transform: scale(1.18); box-shadow: 0 0 0 6px #9fe8ff, 0 0 22px #4fb3d9; } }
+body:has(#dynDemo:not(.hidden)) #nitroBtn { position: relative; z-index: 36; }
+.btn.cap.intro { animation: capBlink .5s ease-in-out infinite alternate; }
+@keyframes capBlink { from { transform: scale(1); box-shadow: 0 4px 0 var(--ink); } to { transform: scale(1.04); box-shadow: 0 4px 0 var(--ink), 0 0 0 5px #d9c6ff, 0 0 20px #b388ff; } }
+.notice.gift { background: #efe6ff; border-color: #b388ff; }
