@@ -313,3 +313,6 @@ body.ready #stock { display: flex; }
   .title span { font-size: 32px; }
   .round-btn { width: 40px; height: 40px; padding: 5px; }
 }
+
+.cheer { font-size: 22px; font-weight: 900; text-align: center; line-height: 1.25; padding: 12px 14px; margin: 4px 0 8px;
+  background: #ffe7a3; border: 3px solid var(--ink); border-radius: 18px; transform: rotate(-2deg); box-shadow: 0 4px 0 var(--ink); }

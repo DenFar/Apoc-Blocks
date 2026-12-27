@@ -853,7 +853,7 @@ function showResult(r) {
       const rewind = () => { hide(); game.useCapsule(); save.capsulesUsed = (save.capsulesUsed || 0) + 1; persist(); checkAch(); };
       on('#bCapItem', () => { save.capsules--; rewind(); });
       on('#bCapsule', () => showAd(rewind));
-      on('#bHalf', () => { save.res += half; save.damaged = null; applyLossPenalty(pen); afterMission(showMenu); });
+      on('#bHalf', () => { save.res += half; save.damaged = null; applyLossPenalty(pen); afterMission(showMenu, true); });
     });
   }
 }
@@ -877,14 +877,24 @@ function forcedAdExempt() {
 }
 
 // Вызывается, когда игрок закрыл экран результата миссии.
-function afterMission(next) {
+// lost: после проигрыша не показываем ролик — даём стикер от таксы, а показ записываем в долг.
+// Долг отдаётся по одному ролику после следующих успешных миссий (но не чаще minGapMin).
+function afterMission(next, lost = false) {
   meta.playedCount++;
   meta.sinceForced++;
-  persistMeta();
-  if (!forcedAdDue() || forcedAdExempt()) return next();
-  meta.sinceForced = 0;
+  if (forcedAdExempt()) { meta.adDebt = 0; persistMeta(); return next(); } // купил, колесо, сделка — долг прощён
+  const due = forcedAdDue();
+  const payDebt = !lost && meta.adDebt > 0 && Date.now() - meta.lastForced >= FORCED_AD.minGapMin * 60e3;
+  if (!due && !payDebt) { persistMeta(); return next(); }
+  meta.sinceForced = 0; // и долг, и плановый показ — дальше расписание считается от этого момента
+  if (lost) { // подошёл показ, но человек только что проиграл
+    meta.adDebt = Math.min(FORCED_AD.maxDebt, meta.adDebt + 1);
+    persistMeta();
+    return showCheer(next);
+  }
+  if (!due) meta.adDebt--;
   meta.lastForced = Date.now();
-  if (meta.adCredits > 0) { // каждый добровольный ролик гасит один принудительный показ
+  if (meta.adCredits > 0) { // каждый добровольный ролик гасит один принудительный показ (или долг)
     meta.adCredits--;
     persistMeta();
     return next();
@@ -903,6 +913,21 @@ function afterMission(next) {
       on('#bDeal', () => showAd(() => showAd(() => { meta.amnestyUntil = Date.now() + FORCED_AD.amnestyHours * 3600e3; persistMeta(); next(); }, 'Реклама', 'Ролик 2 из 2', false), 'Реклама', 'Ролик 1 из 2', false));
     });
   }, 'Реклама между миссиями', 'Здесь будет обязательный ролик');
+}
+
+const CHEERS = [
+  'Не отступать и не сдаваться!',
+  'Таксы не сдаются. Отряхнись — и снова в бой!',
+  'Конец света подождёт. Ещё разок!',
+  'Упал — встал. Бункер сам себя не построит.',
+  'Кто падает, тот и поднимается. Гав!',
+];
+function showCheer(next) {
+  show(`
+    ${dogSVG(true)}
+    <div class="cheer">${CHEERS[Math.floor(Math.random() * CHEERS.length)]}</div>
+    <button class="btn big" id="bCheer">Ещё разок!</button>
+  `, () => on('#bCheer', next));
 }
 
 // credit: добровольный ролик за награду гасит один будущий принудительный показ (у роликов сделки — нет, за них сутки тишины).
@@ -956,7 +981,7 @@ if (DEBUG) {
     const k = e.target.dataset.k;
     if (!k) return;
     if (k === 'res') { save.res += 1000; persist(); if (!game) showMenu(); return; }
-    if (k === 'ad') { Object.assign(meta, { playedCount: 99, sinceForced: 99, lastForced: 0, adCredits: 0, amnestyUntil: 0, adFreeDay: '', purchaseDay: '', noAds: false }); persistMeta(); afterMission(showMenu); return; }
+    if (k === 'ad') { Object.assign(meta, { playedCount: 99, sinceForced: 99, lastForced: 0, adCredits: 0, adDebt: 0, amnestyUntil: 0, adFreeDay: '', purchaseDay: '', noAds: false }); persistMeta(); afterMission(showMenu); return; }
     if (!game) return;
     if (k === 'win') { game.lines = game.target - 1; return; }
     game.cat.force(k);
