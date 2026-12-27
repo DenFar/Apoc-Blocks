@@ -23,15 +23,14 @@ export const MODULES = [
 ];
 export const COSTS = [600, 1500, 3000];
 
-// Акт II. Метеоритный дождь и аномалия остались, но защищают от них уже постройки ковчега.
+// Акт II. В океане все угрозы новые — у каждой своя постройка.
 export const ARK_MODULES = [
-  { id: 'pumps',   threats: ['flood'],   name: 'Трюмные помпы',      desc: 'Потоп мельче и короче',                       icon: 'flood' },
-  { id: 'keel',    threats: ['storm'],   name: 'Тяжёлый киль',       desc: 'Шторм короче, порывы реже',                   icon: 'storm' },
-  { id: 'canopy',  threats: ['meteors'], name: 'Стальной навес',     desc: 'Меньше метеоритов',                           icon: 'meteor' },
-  { id: 'boiler',  threats: ['ice'],     name: 'Котельная',          desc: 'Замерзает меньше клеток, лёд тает быстрее',   icon: 'ice' },
+  { id: 'pumps',   threats: ['flood'],   name: 'Трюмные помпы',       desc: 'Муть мельче, кораллы нарастают дольше',        icon: 'flood' },
+  { id: 'keel',    threats: ['storm'],   name: 'Тяжёлый киль',        desc: 'Ураган короче, порывы реже',                   icon: 'storm' },
+  { id: 'boiler',  threats: ['ice'],     name: 'Котельная',           desc: 'Замерзает меньше клеток, лёд тает быстрее',    icon: 'ice' },
+  { id: 'harpoon', threats: ['shark'],   name: 'Гарпунная пушка',     desc: 'Мегалодон кусает реже и чаще уходит после первого укуса', icon: 'shark' },
   { id: 'ballast', threats: ['tsunami'], name: 'Балластные цистерны', desc: 'Цунами чаще только кренит, а не переворачивает', icon: 'tsunami' },
-  { id: 'gyro',    threats: ['anomaly'], name: 'Гироскоп',           desc: 'Аномалия короче, фигуры реже перестраиваются', icon: 'anomaly' },
-];
+]
 export const ARK_COSTS = [800, 2000, 4000];
 export const modulesFor = act => (act === 2 ? ARK_MODULES : MODULES);
 export const costsFor = act => (act === 2 ? ARK_COSTS : COSTS);

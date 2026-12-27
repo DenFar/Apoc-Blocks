@@ -243,7 +243,7 @@ export class Game {
   }
 
   move(d) {
-    if (!this.piece || this.pieceCollides(d, 0)) return false;
+    if (!this.piece || this.piece.bite || this.pieceCollides(d, 0)) return false;
     this.piece.x += d;
     this.sfx('move');
     this.tut?.event('move');
@@ -253,7 +253,7 @@ export class Game {
 
   rotate() {
     const p = this.piece;
-    if (!p) return false;
+    if (!p || p.bite) return false;
     const nc = rotateCW(p.cells);
     const b0 = bounds(p.cells), b1 = bounds(nc);
     // Чередуем округление, чтобы фигура не «уплывала» при полном обороте.
@@ -275,7 +275,7 @@ export class Game {
   }
 
   softStep() {
-    if (!this.piece || this.morphing || this.grounded()) return;
+    if (!this.piece || this.morphing || this.piece.bite || this.grounded()) return;
     this.piece.y++;
     this.piece.dropped = true;
     this.addScore(1);
@@ -284,7 +284,7 @@ export class Game {
 
   hardDrop() {
     const p = this.piece;
-    if (!p || this.morphing) return; // живой бетон капризен: пока фигура перестраивается, вниз не уронить
+    if (!p || this.morphing || p.bite) return; // живой бетон капризен: пока фигура перестраивается, вниз не уронить
     let d = 0;
     while (!this.pieceCollides(0, 1)) { p.y++; d++; }
     this.addScore(d * 2);
@@ -496,6 +496,7 @@ export class Game {
     }
     const p = this.piece;
     if (!p) return;
+    if (p.bite) return; // мегалодон схватил: фигура замерла, её судьбу решает пасть
     if (p.morphAt && (this.time >= p.morphAt || this.grounded())) {
       p.morphAt = 0;
       p.morph = 0.8;

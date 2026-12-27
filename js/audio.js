@@ -142,6 +142,11 @@ export function sfx(name) {
     case 'frost': tone(2400 + r() * 1200, 0.05, 'triangle', 0.06, 1800); break;
     case 'freeze': noise(0.7, 0.3, 'highpass', 3000, 0, 6000, 0.01); tone(1600, 0.4, 'triangle', 0.08, 3200); break;
     case 'melt': tone(500, 0.35, 'sine', 0.12, 200); tone(700, 0.25, 'sine', 0.08, 300, 0.1); break;
+    case 'petrify': noise(0.9, 0.3, 'bandpass', 2200, 0, 700, 0.05); tone(260, 0.6, 'triangle', 0.08, 180); break;
+    case 'sink': tone(90, 1.1, 'sine', 0.3, 35); noise(1.0, 0.3, 'lowpass', 400, 0, 80, 0.05); break;
+    case 'sharkWarn': noise(3.5, 0.25, 'lowpass', 120, 0, 260, 1.2); tone(1400, 0.4, 'sine', 0.1, 1350); tone(1400, 0.4, 'sine', 0.08, 1350, 1.4); tone(1400, 0.4, 'sine', 0.06, 1350, 2.8); break; // гул глубины и эхолот
+    case 'sharkRise': noise(0.8, 0.35, 'lowpass', 200, 0, 900, 0.4); tone(55, 0.8, 'sawtooth', 0.12, 40); break;
+    case 'chomp': noise(0.25, 0.7, 'lowpass', 1500, 0, 200, 0.002); tone(120, 0.2, 'square', 0.2, 50); noise(0.5, 0.35, 'highpass', 3000, 0.08, 6000, 0.002); break;
     case 'waveWarn': noise(4, 0.3, 'lowpass', 200, 0, 700, 1.5); break;
     case 'wave': noise(1.8, 0.7, 'lowpass', 1200, 0, 200, 0.05); tone(55, 1.4, 'sine', 0.3, 30); break;
     case 'bubble': tone(110 + r() * 160, 0.09, 'sine', 0.14, 260 + r() * 200); break;

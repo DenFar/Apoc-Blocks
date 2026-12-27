@@ -244,6 +244,134 @@ export class Renderer {
     ctx.restore();
   }
 
+  // Окаменение: нижние ряды становятся коралловой плитой — розово-серый камень с полипами.
+  drawCoral(grid, rows, fx, fy, py) {
+    const s = this.s;
+    for (let y = DIM.HT - Math.ceil(rows); y < DIM.HT; y++) for (let x = 0; x < DIM.W; x++) if (grid[y][x]) this.coralCell(fx + x * s, py(y), (x * 7 + y * 13) % 5);
+  }
+  coralCell(x, y, v, a = 1) {
+    const { ctx, s } = this;
+    ctx.save();
+    ctx.globalAlpha = a;
+    rr(ctx, x + s * 0.03, y + s * 0.03, s * 0.94, s * 0.94, s * 0.2);
+    ctx.fillStyle = ['#d98c8c', '#c98f7e', '#e2a0a6', '#bf8a86', '#d79a8a'][v];
+    ctx.fill();
+    ctx.lineWidth = Math.max(1, s * 0.05);
+    ctx.strokeStyle = '#6b3b3b';
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,230,225,0.75)';
+    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(x + s * (0.25 + 0.25 * ((v + i) % 3)), y + s * (0.3 + 0.2 * i), s * 0.07, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
+  // Плита уходит на дно: опускается за нижний край стакана и тает.
+  drawSink(rows, k, fx, fy, fw, fh) {
+    const { ctx, s } = this;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(fx, fy, fw, fh); ctx.clip();
+    const top = fy + fh - rows.length * s + k * rows.length * s; // плита уходит ровно под нижний край
+    for (let r = 0; r < rows.length; r++) for (let x = 0; x < DIM.W; x++) if (rows[r][x]) this.coralCell(fx + x * s, top + r * s, (x * 7 + r * 13) % 5, 1 - k * 0.5);
+    ctx.restore();
+  }
+
+  // Мегалодон заходит: плавник режет стакан туда-сюда.
+  drawFin(t, fin, fx, fy, fh) {
+    const { ctx, s } = this;
+    const x = fx + fin.x * s, y = fy + fh * 0.62 + Math.sin(t * 3) * s * 0.2;
+    ctx.save();
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = '#4b5d68';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = Math.max(2, s * 0.08);
+    ctx.beginPath();
+    ctx.moveTo(x - fin.dir * s * 0.9, y);
+    ctx.quadraticCurveTo(x - fin.dir * s * 0.2, y - s * 1.6, x + fin.dir * s * 0.7, y - s * 1.9);
+    ctx.quadraticCurveTo(x + fin.dir * s * 0.3, y - s * 0.9, x + fin.dir * s * 0.8, y);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(220,240,255,0.6)';
+    ctx.lineWidth = Math.max(1, s * 0.05);
+    ctx.beginPath(); ctx.moveTo(x - s * 1.4, y + s * 0.1); ctx.quadraticCurveTo(x, y - s * 0.15, x + s * 1.4, y + s * 0.1); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Пасть из темноты: экран темнеет и мутнеет, пасть растёт прямо в камеру и захлопывается на фигуре.
+  drawJaw(t, j, cx, cy) {
+    const { ctx, s, cw, ch } = this;
+    const k = j.t;
+    const fade = k < 0.3 ? k / 0.3 : k > 1 ? Math.max(0, 1 - (k - 1) / 0.3) : 1;
+    ctx.save();
+    const vg = ctx.createRadialGradient(cx, cy, s * 0.5, cx, cy, Math.max(cw, ch));
+    vg.addColorStop(0, `rgba(5,10,18,${0.25 * fade})`);
+    vg.addColorStop(0.45, `rgba(5,10,18,${0.75 * fade})`);
+    vg.addColorStop(1, `rgba(0,0,0,${0.95 * fade})`);
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, cw, ch);
+    // «Блюр»: дымка мути поверх всего стакана
+    ctx.fillStyle = `rgba(30,50,60,${0.25 * fade})`;
+    ctx.fillRect(0, 0, cw, ch);
+    const grow = k < 0.45 ? 0.35 + 0.65 * (k / 0.45) : k < 0.75 ? 1 : 1 + (k - 0.75) * 0.8; // наезд в камеру
+    const R = Math.min(cw, ch) * 0.48 * grow;
+    const open = k < 0.5 ? 1 : k < 0.75 ? 1 - (k - 0.5) / 0.25 : 0;
+    const h = R * 0.62 * open + R * 0.04;
+    ctx.globalAlpha = fade;
+    ctx.translate(cx, cy);
+    // голова-тень
+    ctx.fillStyle = '#26333b';
+    ctx.beginPath(); ctx.ellipse(0, 0, R * 1.25, R * 0.95 + h * 0.4, 0, 0, Math.PI * 2); ctx.fill();
+    // глотка
+    ctx.fillStyle = '#12070b';
+    ctx.beginPath(); ctx.ellipse(0, 0, R, h, 0, 0, Math.PI * 2); ctx.fill();
+    // дёсны
+    ctx.strokeStyle = '#8b2d3a';
+    ctx.lineWidth = R * 0.09;
+    ctx.beginPath(); ctx.ellipse(0, 0, R, h, 0, 0, Math.PI * 2); ctx.stroke();
+    // зубы: два ряда треугольников по краю пасти
+    ctx.fillStyle = '#f4efe2';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = Math.max(1, s * 0.05);
+    const N = 11;
+    for (const sgn of [-1, 1]) for (let i = 0; i < N; i++) {
+      const a0 = Math.PI * (i / N), a1 = Math.PI * ((i + 1) / N), am = (a0 + a1) / 2;
+      const p = a => [Math.cos(a) * R * (sgn < 0 ? 1 : -1), sgn * Math.sin(a) * h * -1];
+      const [x0, y0] = p(a0), [x1, y1] = p(a1), [xm, ym] = p(am);
+      const tip = R * (0.12 + 0.06 * Math.sin(i * 1.7)) * (1 - Math.abs(Math.cos(am)) * 0.5);
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(xm * 0.9, ym + sgn * tip); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    }
+    // глаз
+    ctx.fillStyle = '#0a0a0a';
+    ctx.beginPath(); ctx.arc(R * 0.95, -R * 0.55 - h * 0.3, R * 0.07, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.beginPath(); ctx.arc(R * 0.97, -R * 0.57 - h * 0.3, R * 0.02, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // Трещина на «стекле»: лучи от места укуса, тают за пару секунд.
+  drawCrack(c, cx, cy) {
+    const { ctx, s, cw } = this;
+    const a = c.t < 1.6 ? 1 : Math.max(0, 1 - (c.t - 1.6));
+    let seed = c.seed;
+    const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const [col, w] of [['rgba(20,30,40,0.8)', 3.2], ['rgba(235,250,255,0.95)', 1.4]]) {
+      seed = c.seed;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = Math.max(1, s * 0.04 * w);
+      for (let r = 0; r < 8; r++) {
+        let ang = (r / 8) * Math.PI * 2 + rnd() * 0.5, x = cx, y = cy;
+        ctx.beginPath(); ctx.moveTo(x, y);
+        const L = cw * (0.25 + rnd() * 0.3);
+        for (let k = 0; k < 4; k++) { ang += (rnd() - 0.5) * 0.7; x += Math.cos(ang) * L / 4; y += Math.sin(ang) * L / 4; ctx.lineTo(x, y); }
+        ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(cx, cy, s * 0.9, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   // Шторм: косые полосы ветра бегут поперёк стакана.
   drawWind(t, dir, pow, fx, fy, fw, fh) {
     const { ctx, s } = this;
@@ -402,6 +530,9 @@ export class Renderer {
     // Стакан
     const clr = g.state === 'clearing' ? new Set(g.clearRows) : null;
     const flashOn = Math.floor(t * 20) % 2 === 0;
+    // Коралловая плита тонет — весь стакан плавно оседает вслед за ней (в данных он уже опустился).
+    const sinkOff = m.sinkGrid ? -(1 - m.sink) * m.sinkGrid.length * s : 0;
+    if (m.sinkGrid) { ctx.save(); ctx.beginPath(); ctx.rect(fx, fy, fw, fh); ctx.clip(); this.drawSink(m.sinkGrid, m.sink, fx, fy, fw, fh); }
     for (let y = HIDDEN; y < DIM.HT; y++) for (let x = 0; x < DIM.W; x++) {
       const v = g.grid[y][x];
       if (!v) continue;
@@ -409,8 +540,9 @@ export class Renderer {
         rr(ctx, fx + x * s + 1, py(y) + 1, s - 2, s - 2, s * 0.2);
         ctx.fillStyle = flashOn ? '#ffffff' : '#ffe9a8';
         ctx.fill();
-      } else drawCell(ctx, fx + x * s, py(y), s, v);
+      } else drawCell(ctx, fx + x * s, py(y) + sinkOff, s, v);
     }
+    if (m.sinkGrid) ctx.restore();
 
     // Тень и падающая фигура
     const p = g.piece;
@@ -428,7 +560,9 @@ export class Renderer {
       }
     }
     // Потоп закрывает стакан и тень, но саму фигуру видно — куда кладёшь, ты знаешь, а на что — нет.
+    if (m.coral > 0) this.drawCoral(g.grid, m.coral, fx, fy, py);
     if (m.flood > 0) this.drawFlood(t, m.flood, fx, fy);
+    if (m.fin && !m.jaw) this.drawFin(t, m.fin, fx, fy, fh);
     if (m.windPow > 0) this.drawWind(t, m.wind, m.windPow, fx, fy, fw, fh);
     if (live) {
       if (p.morph > 0) { // перестройка: фигура дрожит и светится фиолетовым
@@ -551,6 +685,9 @@ export class Renderer {
     }
     ctx.globalAlpha = 1;
     ctx.restore();
+
+    if (m.jaw) this.drawJaw(t, m.jaw, fx + m.jaw.x * s, py(m.jaw.y));
+    if (m.crack) this.drawCrack(m.crack, fx + m.crack.x * s, py(m.crack.y));
 
     // Стрелки над колонками метеоритов
     if (m.marks.length) {

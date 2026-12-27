@@ -11,9 +11,10 @@ export const CAT_INFO = {
   garbage:   { name: 'Выброс снизу',      color: '#a8adb8', icon: 'garbage',   hint: 'Снизу поднимутся мусорные ряды' },
   anomaly:   { name: 'Гравитационная аномалия', color: '#b388ff', icon: 'anomaly', hint: 'Фигуры вылетают как попало и перестраиваются на лету' },
   // Акт II — ковчег
-  flood:     { name: 'Потоп',             color: '#4fb3d9', icon: 'flood',     hint: 'Мутная вода скроет низ, потом смоет ряды без очков' },
-  storm:     { name: 'Шторм',             color: '#9fb8c8', icon: 'storm',     hint: 'Ветер будет сносить фигуру вбок' },
-  ice:       { name: 'Ледниковый период', color: '#bfefff', icon: 'ice',       hint: 'Часть клеток замёрзнет: ряд со льдом не сгорит, пока лёд не растает' },
+  flood:     { name: 'Коралловый риф',    color: '#ff8fa3', icon: 'flood',     hint: 'Мутная вода скроет низ, потом ряды окаменеют кораллом и уйдут на дно без очков' },
+  storm:     { name: 'Ураган',            color: '#9fb8c8', icon: 'storm',     hint: 'Ветер будет сносить фигуру вбок' },
+  ice:       { name: 'Оледенение',        color: '#bfefff', icon: 'ice',       hint: 'Часть клеток замёрзнет: ряд со льдом не сгорит, пока лёд не растает' },
+  shark:     { name: 'Мегалодон',         color: '#6f8796', icon: 'shark',     hint: 'Из глубины вынырнет пасть и проглотит падающие фигуры — крупные охотнее' },
   tsunami:   { name: 'Цунами',            color: '#2d8cff', icon: 'tsunami',   hint: 'Волна перевернёт ковчег вверх дном' },
 };
 
@@ -22,7 +23,7 @@ export const CAT_INFO = {
 // Номер миссии считается внутри акта. В ковчег переходят метеоритный дождь и аномалия, остальное — новое.
 export const ACT_UNLOCK = {
   1: { quake: 0, radiation: 5, meteors: 10, magma: 15, garbage: 20, anomaly: 25 },
-  2: { flood: 0, storm: 5, meteors: 10, ice: 15, tsunami: 20, anomaly: 25 },
+  2: { flood: 0, storm: 5, ice: 10, shark: 15, tsunami: 20 }, // в океане всё новое, без повторов из бункера
 };
 export const UNLOCK_AT = ACT_UNLOCK[1];
 export const UNLOCK = Object.keys(UNLOCK_AT);
@@ -148,19 +149,29 @@ const DEFS = {
       if (d.burnT === null) {
         m.flood = d.rows * Math.min(1, d.t / 2);
         if (Math.random() < 1.5 * dt) g.sfx('drip');
-        if (d.t >= 2 + d.hold) {
-          for (let y = DIM.HT - d.rows; y < DIM.HT; y++) for (let x = 0; x < DIM.W; x++) if (g.grid[y][x]) g.burst(x + 0.5, y + 0.5, '#7fd0ff', 3);
-          B.removeBottom(g.grid, d.rows);
-          if (g.dyn && g.dyn.state === 'set' && g.dyn.y >= DIM.HT - d.rows) g.dyn = null; // шашку смыло
-          g.sfx('wash');
-          g.addText(DIM.W / 2, DIM.HT - d.rows - 0.5, 'Смыло рядов: ' + d.rows, '#9fe8ff');
-          g.shake = Math.max(g.shake, 0.3);
+        if (d.t >= 2 + d.hold) { // вода светлеет — ряды под ней уже окаменели кораллом
           d.burnT = d.t;
+          m.coral = d.rows;
+          g.sfx('petrify');
+          g.addText(DIM.W / 2, DIM.HT - d.rows - 0.5, 'Окаменели рядов: ' + d.rows, '#ffc2cf');
         }
         return false;
       }
-      m.flood = d.rows * Math.max(0, 1 - (d.t - d.burnT) / 0.9);
-      return m.flood <= 0;
+      const k = d.t - d.burnT;
+      m.flood = d.rows * Math.max(0, 1 - k / 0.7); // муть уходит, коралл виден
+      if (!d.sunk && k >= 1.1) { // коралловая плита уходит на дно — без очков
+        d.sunk = true;
+        m.sinkGrid = g.grid.slice(DIM.HT - d.rows).map(r => r.slice());
+        m.coral = 0;
+        m.sink = 0.001;
+        B.removeBottom(g.grid, d.rows);
+        if (g.dyn && g.dyn.state === 'set' && g.dyn.y >= DIM.HT - d.rows) g.dyn = null; // шашку утянуло
+        g.sfx('sink');
+        g.shake = Math.max(g.shake, 0.3);
+      }
+      if (d.sunk) m.sink = Math.min(1, m.sink + dt / 1.0);
+      if (d.sunk && m.sink >= 1) { m.sink = 0; m.sinkGrid = null; return true; }
+      return false;
     },
   },
 
@@ -208,6 +219,63 @@ const DEFS = {
       g.pendingLineCheck = true; // ряды, ждавшие оттепели, сгорают сразу
       return true;
     },
+  },
+
+  shark: { // мегалодон: фигура замирает, пасть из темноты глотает её; по стеклу идёт трещина
+    warn: 4,
+    safe: () => true,
+    warnStart(g, m) { m.fin = { x: Math.random() * DIM.W, dir: Math.random() < 0.5 ? -1 : 1 }; g.sfx('sharkWarn'); },
+    warnUpdate(g, m, dt) {
+      const f = m.fin;
+      f.x += f.dir * dt * 4;
+      if (f.x < 0.5 || f.x > DIM.W - 0.5) f.dir = -f.dir;
+    },
+    begin(g, m) {
+      const l = g.lvl('harpoon');
+      m.data.bites = [3, 2, 2, 1][l] + (m.boost ? 1 : 0);
+      m.data.scare = [0, 0.25, 0.4, 0.55][l]; // гарпун: шанс отогнать после укуса
+      m.data.cool = 0.4;
+      m.data.jaw = null;
+      m.data.passed = null;
+    },
+    update(g, m, dt) {
+      const d = m.data, p = g.piece;
+      if (m.fin) { m.fin.x += m.fin.dir * dt * 6; if (m.fin.x < 0.5 || m.fin.x > DIM.W - 0.5) m.fin.dir = -m.fin.dir; }
+      if (d.jaw) {
+        d.jaw.t += dt;
+        m.jaw = d.jaw;
+        if (!d.jaw.eaten && d.jaw.t >= 0.75) {
+          d.jaw.eaten = true;
+          const q = d.jaw.piece;
+          if (g.piece === q) {
+            for (const [cx, cy] of q.cells) g.burst(q.x + cx + 0.5, q.y + cy + 0.5, q.color, 3);
+            g.piece = null;
+            g.spawn();
+          }
+          m.crack = { x: d.jaw.x, y: d.jaw.y, t: 0, seed: Math.random() * 1000 };
+          g.sfx('chomp');
+          g.shake = Math.max(g.shake, 0.7);
+          d.bites--;
+          if (d.bites > 0 && Math.random() < d.scare) { d.bites = 0; g.addText(DIM.W / 2, HIDDEN + 2, 'Гарпун! Акула ушла', '#cfe3ee'); }
+        }
+        if (d.jaw.t >= 1.3) { d.jaw = null; m.jaw = null; d.cool = 0.9; }
+        return false;
+      }
+      if (d.bites <= 0 || d.t > 25) return true;
+      d.cool -= dt;
+      // Ждём, пока фигура немного опустится. Крупную хватает сразу, мелкую — часто пропускает.
+      if (d.cool <= 0 && p && !p.bite && !p.morph && p.y >= HIDDEN) {
+        if (d.passed === p) return false;
+        if (p.cells.length < 4 && Math.random() < 0.6) { d.passed = p; return false; }
+        p.bite = true;
+        const xs = p.cells.map(c => p.x + c[0]), ys = p.cells.map(c => p.y + c[1]);
+        d.jaw = { t: 0, piece: p, x: (Math.min(...xs) + Math.max(...xs) + 1) / 2, y: (Math.min(...ys) + Math.max(...ys) + 1) / 2, eaten: false };
+        m.jaw = d.jaw;
+        g.sfx('sharkRise');
+      }
+      return false;
+    },
+    finish(g, m) { m.fin = null; m.jaw = null; if (g.piece) g.piece.bite = false; },
   },
 
   tsunami: { // волна переворачивает стакан вверх дном
@@ -442,6 +510,7 @@ export class CataclysmManager {
     this.wind = 0;
     this.windPow = 0;
     this.wave = 0;
+    this.coral = 0; this.sink = 0; this.sinkGrid = null; this.fin = null; this.jaw = null; this.crack = null;
     this.meteors = [];
     this.marks = [];
   }
@@ -452,6 +521,7 @@ export class CataclysmManager {
   threshold() { const gap = this.g.d.gap; return gap + Math.max(0, this.base - gap) * (1 - this.g.pressure); }
 
   update(dt) {
+    if (this.crack) { this.crack.t += dt; if (this.crack.t > 2.6) this.crack = null; } // трещина на стекле тает
     if (this.phase === 'idle') {
       if (this.g.isTutorial) return; // в обучении катаклизмы вызываются по сценарию
       this.wait += dt;
@@ -507,6 +577,7 @@ export class CataclysmManager {
     this.wind = 0;
     this.windPow = 0;
     this.wave = 0;
+    this.coral = 0; this.fin = null; this.jaw = null;
     this.marks = [];
     this.wait = 0;
     this.base = this.introLeft > 0 ? 10 + Math.random() * 3 : this.interval();
