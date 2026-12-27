@@ -244,7 +244,10 @@ const MODS = () => M.modulesFor(act());
 const COSTS_ = () => M.costsFor(act());
 const missionTarget = () => (isArk() ? Math.min(26, 12 + 2 * save.mission) : Math.min(24, 10 + 2 * save.mission));
 // Стакан и облик текущего акта: бункер 10×10, ковчег 14×12.
+// Тема фона страницы: бункер тёплый, ковчег прохладный.
+const applyTheme = () => document.body.classList.toggle('theme-ark', isArk());
 function actField() {
+  applyTheme();
   if (isArk()) { setDims(14, 12); renderer.skin = 'ark'; } else { setDims(10, 10); renderer.skin = 'bunker'; }
   layout();
 }
@@ -314,6 +317,7 @@ function diffHint(k, done) {
 }
 
 function showMenu() {
+  applyTheme();
   if (!meta.tutorialSeen) return showWelcome();
   resetHud();
   dailyReset();
@@ -571,6 +575,7 @@ function showDigReady() {
   hide();
   resetHud();
   setDims(10, 12);
+  document.body.classList.remove('theme-ark'); // шахта — это бункер, там тепло
   renderer.skin = 'mine';
   layout();
   document.body.classList.add('ready');
@@ -598,6 +603,7 @@ function startDig() {
   hide();
   resetHud();
   setDims(10, 12);
+  document.body.classList.remove('theme-ark'); // шахта — это бункер, там тепло
   renderer.skin = 'mine';
   layout();
   setMusicMode('game');

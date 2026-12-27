@@ -510,8 +510,8 @@ export class Renderer {
     ctx.clip();
     const mine = this.skin === 'mine', ark = this.skin === 'ark';
     const bg = ctx.createLinearGradient(0, fy, 0, fy + fh);
-    bg.addColorStop(0, mine ? '#3b2a1c' : ark ? '#1d3d5a' : '#2d3149');
-    bg.addColorStop(1, mine ? '#1f150d' : ark ? '#0c1c2e' : '#1c1f31');
+    bg.addColorStop(0, mine ? '#3b2a1c' : ark ? '#1d3d5a' : '#3a2a35'); // бункер — тёплый, с красным отливом
+    bg.addColorStop(1, mine ? '#1f150d' : ark ? '#0c1c2e' : '#22161d');
     ctx.fillStyle = bg;
     ctx.fillRect(fx, fy, fw, fh);
     if (mine) this.drawMineBack(t, fx, fy, fw, fh);
@@ -665,6 +665,17 @@ export class Renderer {
 
     for (const pt of g.particles) {
       if (pt.delay > 0) continue;
+      if (pt.bubble) { // пузырёк: колечко с бликом, покачивается и тает на подъёме
+        const a = Math.max(0, pt.life / pt.max);
+        const cx = fx + (pt.x + Math.sin(t * 6 + pt.ph) * 0.08) * s, cy = py(pt.y), r = pt.size * s * (0.7 + 0.3 * (1 - a));
+        ctx.globalAlpha = a * 0.85;
+        ctx.strokeStyle = '#d8f3ff';
+        ctx.lineWidth = Math.max(1, s * 0.035);
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.beginPath(); ctx.arc(cx - r * 0.35, cy - r * 0.35, r * 0.25, 0, Math.PI * 2); ctx.fill();
+        continue;
+      }
       if (pt.star) { // салют: круглые звёзды со свечением и мерцанием
         const a = Math.max(0, pt.life / pt.max) * (0.75 + 0.25 * Math.sin(t * 40 + pt.x * 7));
         const cx = fx + pt.x * s, cy = py(pt.y), r = pt.size * s * 0.5;
@@ -750,7 +761,7 @@ export class Renderer {
     this.drawFrame(t, null);
     const { f, s } = this;
     rr(ctx, f, f, DIM.W * s, DIM.H * s, s * 0.18);
-    ctx.fillStyle = this.skin === 'mine' ? '#2e2116' : this.skin === 'ark' ? '#14304a' : '#23263a';
+    ctx.fillStyle = this.skin === 'mine' ? '#2e2116' : this.skin === 'ark' ? '#14304a' : '#2c1d25';
     ctx.fill();
     if (this.skin === 'ark') { ctx.save(); rr(ctx, f, f, DIM.W * s, DIM.H * s, s * 0.18); ctx.clip(); this.drawArkBack(t, f, f, DIM.W * s, DIM.H * s); ctx.restore(); }
     if (this.skin === 'mine') { ctx.save(); rr(ctx, f, f, DIM.W * s, DIM.H * s, s * 0.18); ctx.clip(); this.drawMineBack(t, f, f, DIM.W * s, DIM.H * s); ctx.restore(); }

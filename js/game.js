@@ -340,6 +340,12 @@ export class Game {
     const p = this.piece;
     B.merge(this.grid, p.cells, p.x, p.y, p.color);
     this.sfx('lock');
+    if (this.act === 2) { // ковчег: из-под вставшей фигуры поднимаются пузырьки
+      for (const [cx, cy] of p.cells) for (let i = 0; i < 2; i++) {
+        const life = 0.7 + Math.random() * 0.6;
+        this.particles.push({ bubble: true, x: p.x + cx + 0.2 + Math.random() * 0.6, y: p.y + cy + 0.3 + Math.random() * 0.5, vx: 0, vy: -(1.2 + Math.random() * 1.3), grav: -0.6, life, max: life, size: 0.07 + Math.random() * 0.09, ph: Math.random() * 6 });
+      }
+    }
     this.tut?.event(p.dropped ? 'drop' : 'land');
     const topped = p.cells.some(([, cy]) => p.y + cy < HIDDEN);
     this.piece = null;
