@@ -6,7 +6,7 @@ import { bindInput } from './input.js';
 import * as M from './meta.js';
 import { CAT_INFO, availableFor, newThreatFor, nextThreatIn, UNLOCK } from './cataclysms.js';
 import { ICONS, dogSVG, dogSuitSVG, dogFrozenSVG, dogPortalSVG, dogStairsSVG, dogDigSVG, dogTntSVG, dogSailorSVG } from './icons.js';
-import { setRows, setDims, FORCED_AD, DIFF, NITRO_DAILY, NITRO_AD, NITRO_AD_PER_DAY, NITRO_PACK, LOSS_RES_SHARE, LOSS_GRACE_STREAK, WHEEL, WHEEL_FREE, WHEEL_ADS, CAPSULE_PACK, DYN_PACK, DIM } from './config.js';
+import { setRows, setDims, FORCED_AD, DIFF, NITRO_AD, NITRO_AD_PER_DAY, NITRO_PACK, LOSS_RES_SHARE, LOSS_GRACE_STREAK, WHEEL, WHEEL_FREE, WHEEL_ADS, CAPSULE_PACK, DYN_PACK, DIM } from './config.js';
 
 const $ = s => document.querySelector(s);
 const DEBUG = new URLSearchParams(location.search).has('debug') || window.__FORCE_DEBUG === true; // отладочная сборка включает панель сама
@@ -131,7 +131,7 @@ function nitroIntro() {
   save.nitroIntro = true;
   if (save.nitro <= 0) save.nitro = 1;
   persist();
-  startDemo('nitro', '#nitroBtn', 'nitro', 'Фигуры разогнались — остуди их!', `Жидкий азот на ${30} секунд замедлит падение. Жми на мигающую снежинку. Каждый день — ${NITRO_DAILY} капсулы бесплатно.`);
+  startDemo('nitro', '#nitroBtn', 'nitro', 'Фигуры разогнались — остуди их!', `Жидкий азот на ${30} секунд замедлит падение. Жми на мигающую снежинку. Ещё азот — на колесе фортуны и в магазине.`);
 }
 
 function nitroHud() {
@@ -147,15 +147,14 @@ function nitroHud() {
 
 // Ежедневные бесплатные капсулы (по локальной дате).
 function todayStr() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
-function dailyNitro() {
+// Новый день: обнуляется счётчик азота за рекламу. Бесплатного ежедневного азота больше нет —
+// его заменила бесплатная прокрутка колеса фортуны.
+function dailyReset() {
   const t = todayStr();
-  if (save.nitroDay === t) return false;
+  if (save.nitroDay === t) return;
   save.nitroDay = t;
   save.nitroAds = 0;
-  save.nitro += NITRO_DAILY;
-  save.giftUnseen = true; // подарок ждёт в магазине — на кнопке магазина красная точка
   persist();
-  return true;
 }
 
 // ---------- Игровой цикл ----------
@@ -310,7 +309,7 @@ function telegraphSVG(cur) {
 function showMenu() {
   if (!meta.tutorialSeen) return showWelcome();
   resetHud();
-  dailyNitro(); // ежедневный азот; сообщение о нём ждёт в магазине
+  dailyReset();
   const ready = M.readiness(save), pct = Math.round(ready * 100);
   const nt = newThreatFor(save.mission, act()), nin = nextThreatIn(save.mission, act());
   let notice;
@@ -339,7 +338,7 @@ function showMenu() {
         <div class="hero-row">
           <div class="res" title="Ресурсы"><span class="ni">${ICONS.res}</span><b>${save.res}</b></div>
           <button class="round-btn mini" id="bWheel" aria-label="Колесо фортуны">${ICONS.wheel}${wheelState().free > 0 ? '<i class="dot"></i>' : ''}</button>
-          <button class="round-btn mini" id="bShop" aria-label="Магазин">${ICONS.shop}${save.giftUnseen ? '<i class="dot"></i>' : ''}</button>
+          <button class="round-btn mini" id="bShop" aria-label="Магазин">${ICONS.shop}</button>
         </div>
       </div>
       ${telegraphSVG(save.diff)}
@@ -510,11 +509,8 @@ function spin(back) {
 function showShop(back) {
   const left = NITRO_AD_PER_DAY - save.nitroAds;
   const buy = (title, fn) => showAd(() => { fn(); meta.purchaseDay = todayStr(); persist(); persistMeta(); showShop(back); }, 'Покупка', 'Здесь будет оплата через магазин приложений');
-  const gift = save.giftUnseen;
-  if (gift) { save.giftUnseen = false; persist(); }
   show(`
     <h2>Магазин</h2>
-    ${gift ? `<div class="notice gift-day"><span class="ni">${ICONS.nitro}</span><span><b>Подарок дня: азот ×${NITRO_DAILY}!</b><br>Уже лежит в твоих запасах. Заглядывай каждый день — тут всегда что-нибудь ждёт.</span></div>` : ''}
     <div class="stock-row">
       <span title="Азот">${ICONS.nitro}<b>${save.nitro}</b><small>азот</small></span>
       <span title="Капсулы времени">${ICONS.capsule}<b>${save.capsules}</b><small>капсулы</small></span>
@@ -840,7 +836,7 @@ function showHelp() {
       <li>Во время катаклизма и сразу после него линии дают <b>×2 очков</b>.</li>
       <li>Во время <b>гравитационной аномалии</b> фигура может перестроиться на лету. Пока она дрожит, она не падает и не прилипает, а кнопки вниз не работают.</li>
       <li><b>Проигрыш</b> на «Нормально» выводит из строя одну защиту на следующую миссию, на «Сложно» ещё и забирает 10% ресурсов на ремонт. Капсула времени отменяет проигрыш вместе с последствиями. Третий проигрыш подряд — без последствий.</li>
-      <li><b>Жидкий азот</b> (снежинка вверху, клавиша N): 30 секунд фигуры падают в 1,6 раза медленнее. На сдвиги вбок и метеориты не действует. ${NITRO_DAILY} капсулы в день бесплатно.</li>
+      <li><b>Жидкий азот</b> (снежинка вверху, клавиша N): 30 секунд фигуры падают в 1,6 раза медленнее. На сдвиги вбок и метеориты не действует. Азот выпадает на колесе фортуны, его дают за рекламу и продают в магазине.</li>
       <li><b>Динамит</b> (красная шашка вверху, клавиша T): падает на самую высокую кучу и через 5 секунд взрывает всё в радиусе двух клеток, а иногда и трёх — как повезёт. Очков за взорванное нет, зато линии, сложившиеся после обвала, засчитываются. На поле — одна шашка за раз, в рытье не работает.</li>
       <li><b>Тревога</b> растёт, пока ты не собираешь линии. Чем она выше, тем чаще катаклизмы и быстрее падают фигуры, а за отметкой 70% катаклизмы ещё и сильнее. Линия снимает тревогу, но линия под ×2 — вдвое слабее.</li>
       <li>Собери нужное число линий, получи ресурсы и строй защиту: она ослабляет катаклизмы.</li>

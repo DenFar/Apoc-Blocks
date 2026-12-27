@@ -51,7 +51,6 @@ export const NITRO_SLOW = 1.6;
 export const NITRO_FADE_STEP = 5;
 export const NITRO_MIN_SEC = 5;
 export const NITRO_RECOVER_ROWS = 5;
-export const NITRO_DAILY = 2;      // бесплатно раз в сутки
 export const NITRO_AD = 3;         // за один рекламный ролик
 export const NITRO_AD_PER_DAY = 2; // роликов в сутки
 export const NITRO_PACK = 10;      // пак за деньги
