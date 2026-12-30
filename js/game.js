@@ -1,5 +1,5 @@
 // Одна партия (миссия): стакан, падающая фигура, очки, катаклизмы.
-import { HIDDEN, DIM, DIFF, ICE, ACT2_LEVEL, DYN, DYN_FUSE, DYN_R, DYN_R_BIG, DYN_BIG_CHANCE, DYN_FALL, NITRO_SEC, NITRO_SLOW, NITRO_FADE_STEP, NITRO_MIN_SEC, NITRO_RECOVER_ROWS } from './config.js';
+import { HIDDEN, DIM, DIFF, ICE, ACT2_LEVEL, ACT2_LEVEL_EASY, TORP_SHOTS, TORP_OUTCOME, DYN, DYN_FUSE, DYN_R, DYN_R_BIG, DYN_BIG_CHANCE, DYN_FALL, NITRO_SEC, NITRO_SLOW, NITRO_FADE_STEP, NITRO_MIN_SEC, NITRO_RECOVER_ROWS } from './config.js';
 import * as B from './board.js';
 import { SHAPES, rotateCW, bounds, normalize, Randomizer } from './pieces.js';
 import { CataclysmManager } from './cataclysms.js';
@@ -30,7 +30,7 @@ export class Game {
     this.sfx = sfx;
     this.onEnd = onEnd;
     this.grid = B.makeGrid();
-    this.rand = new Randomizer(tutorial ? 'small' : act === 2 ? 'ark' : 'full');
+    this.rand = new Randomizer(tutorial ? 'small' : act === 2 ? (diff === 'easy' ? 'arkEasy' : 'ark') : 'full');
     this.anom = null; // гравитационная аномалия: { left, queued, mut }
     this.queue = [this.newItem(), this.newItem(), this.newItem()];
     this.score = 0;
@@ -53,6 +53,9 @@ export class Game {
     this.pendingLineCheck = false;
     this.capsuleUsed = false;
     this.capsuleUses = 0; // сколько раз в этой миссии отматывали время
+    this.diffKey = diff;
+    this.torp = null; // торпедный залп: { shots }
+    this.torpShot = null; // торпеда в полёте
     this.demoWait = null; // идёт показ расходника: 'nitro' | 'dyn'
     this.dyn = null; // динамит: { x, y, state: 'fall' | 'set', fuse }
     this.piece = null;
@@ -67,7 +70,7 @@ export class Game {
   }
 
   // Сложность (скорость, число метеоритов): ковчег стартует злее бункера.
-  get level() { return this.mission + (this.act === 2 ? ACT2_LEVEL : 0); }
+  get level() { return this.mission + (this.act === 2 ? (this.diffKey === 'easy' ? ACT2_LEVEL_EASY : ACT2_LEVEL) : 0); }
   // Общие угрозы в ковчеге защищают свои постройки: сетку заменяет навес, якорь — гироскоп.
   lvl(id) { if (this.act === 2) id = { net: 'canopy', anchor: 'gyro' }[id] || id; return this.mods[id] || 0; }
   get multActive() { return this.cat.phase === 'active' || this.time < this.multUntil; }
@@ -147,6 +150,52 @@ export class Game {
     }
     return n;
   }
+
+  // ---------- Торпеды ----------
+  canTorpedo() { return this.act === 2 && !this.endless && !this.isTutorial && !this.torp && (this.state === 'play' || this.state === 'clearing'); }
+  startTorpedoes() { if (!this.canTorpedo()) return false; this.torp = { shots: TORP_SHOTS }; this.sfx('torpArm'); return true; }
+  // Пли — только по пентамино, только когда торпеда не в полёте и фигуру не держит мегалодон.
+  canFire() { const p = this.piece; return !!this.torp && this.torp.shots > 0 && !this.torpShot && this.state === 'play' && !!p && p.cells.length === 5 && !p.bite && !p.morph; }
+  fire() {
+    if (!this.canFire()) return false;
+    this.torp.shots--;
+    this.torpShot = { piece: this.piece, t: 0, x: this.piece.x + 2, y: DIM.HT + 0.5 };
+    this.sfx('torpFire');
+    return true;
+  }
+  updateTorpedo(dt) {
+    const sh = this.torpShot;
+    if (!sh) return;
+    const p = this.piece;
+    if (p !== sh.piece) { this.torpShot = null; return this.torpEnd(); } // цель уже легла или её съели
+    const tx = p.x + p.cells.reduce((a, c) => a + c[0], 0) / 5 + 0.5, ty = p.y + p.cells.reduce((a, c) => a + c[1], 0) / 5 + 0.5;
+    sh.t += dt;
+    const k = Math.min(1, sh.t / 0.35); // самонаводящаяся: летит снизу к центру фигуры
+    sh.cx = sh.x + (tx - sh.x) * k; sh.cy = sh.y + (ty - sh.y) * k;
+    if (Math.random() < 0.8) this.particles.push({ bubble: true, x: sh.cx + (Math.random() - 0.5) * 0.3, y: sh.cy + 0.4, vx: 0, vy: -0.5, grav: -0.5, life: 0.5, max: 0.5, size: 0.06 + Math.random() * 0.05, ph: Math.random() * 6 });
+    if (k < 1) return;
+    this.torpShot = null;
+    // Что останется от фигуры
+    let r = Math.random(), keep = 0;
+    for (const [n, w] of TORP_OUTCOME) { if (r < w) { keep = n; break; } r -= w; }
+    const cells = p.cells.map(c => [...c]);
+    let kept = [];
+    if (keep > 0) { // связный кусок: растим от случайной клетки по соседям
+      kept = [cells[Math.floor(Math.random() * cells.length)]];
+      while (kept.length < keep) {
+        const nb = cells.filter(c => !kept.includes(c) && kept.some(k2 => Math.abs(k2[0] - c[0]) + Math.abs(k2[1] - c[1]) === 1));
+        kept.push(nb[Math.floor(Math.random() * nb.length)]);
+      }
+    }
+    for (const c of cells) if (!kept.includes(c)) this.burst(p.x + c[0] + 0.5, p.y + c[1] + 0.5, p.color, 5);
+    for (let i = 0; i < 14; i++) { const a = Math.random() * Math.PI * 2, v = 2 + Math.random() * 4; this.particles.push({ x: tx, y: ty, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.4, max: 0.4, color: ['#ffd166', '#ff8a3d', '#ffffff'][i % 3], size: 0.12 }); }
+    this.shake = Math.max(this.shake, 0.35);
+    this.sfx('torpHit');
+    if (!kept.length) { this.addText(tx, ty, 'В щепки!', '#ffd166'); this.piece = null; this.spawn(); }
+    else { p.cells = kept; this.addText(tx, ty, 'Осталось ' + kept.length, '#ffe9a8'); }
+    this.torpEnd();
+  }
+  torpEnd() { if (this.torp && this.torp.shots <= 0 && !this.torpShot) { this.torp = null; this.sfx('nitroEnd'); } }
 
   pieceAt(x, y) { const p = this.piece; return !!p && p.cells.some(([cx, cy]) => p.x + cx === x && p.y + cy === y); }
 
@@ -530,6 +579,7 @@ export class Game {
     if (this.relief > 0) this.relief = Math.max(0, this.relief - dt / 10);
     this.cat.update(dt);
     this.updateDyn(dt);
+    this.updateTorpedo(dt);
     this.tut?.update(dt);
     if (this.state !== 'play') return;
     if (this.state !== 'play') return;

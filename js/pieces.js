@@ -24,6 +24,7 @@ export const SHAPES = {
 const SMALL = ['D2', 'I3', 'L3'];
 const TETRO = ['I4', 'O4', 'T4', 'S4', 'Z4', 'L4', 'J4'];
 const PENTO = ['I5', 'L5', 'J5', 'P5', 'T5', 'U5', 'V5', 'N5'];
+const PENTO_EASY = ['I5', 'L5', 'P5', 'U5']; // самые покладистые
 
 export function normalize(cells) {
   const mx = Math.min(...cells.map(c => c[0]));
@@ -65,7 +66,7 @@ export class Randomizer {
       }
     } else {
       if (!this.bag.length) {
-        this.bag = shuffle(this.mode === 'ark' ? [...SMALL, ...TETRO, ...PENTO] : [...SMALL, ...TETRO]); // ковчег: 18 фигур, пентамино почти половина
+        this.bag = shuffle(this.mode === 'ark' ? [...SMALL, ...TETRO, ...PENTO] : this.mode === 'arkEasy' ? [...SMALL, ...TETRO, ...PENTO_EASY] : [...SMALL, ...TETRO]); // ковчег: 18 фигур, пентамино почти половина; на «Легко» — 4 из 14
         const n = this.bag.length;
         if (this.bag[n - 1] === this.hist[0]) [this.bag[0], this.bag[n - 1]] = [this.bag[n - 1], this.bag[0]];
       }

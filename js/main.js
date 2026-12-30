@@ -6,7 +6,7 @@ import { bindInput } from './input.js';
 import * as M from './meta.js';
 import { CAT_INFO, availableFor, newThreatFor, nextThreatIn, UNLOCK } from './cataclysms.js';
 import { ICONS, dogSVG, dogSuitSVG, dogFrozenSVG, dogPortalSVG, dogStairsSVG, dogDigSVG, dogTntSVG, dogSailorSVG, dogBigFreezeSVG, dogChillSVG } from './icons.js';
-import { setRows, setDims, FORCED_AD, DIFF, NITRO_AD, NITRO_AD_PER_DAY, NITRO_PACK, LOSS_RES_SHARE, LOSS_GRACE_STREAK, WHEEL, WHEEL_FREE, WHEEL_ADS, CAPSULE_PACK, CAPSULES_PER_MISSION, DYN_PACK, DIM } from './config.js';
+import { HIDDEN, setRows, setDims, FORCED_AD, DIFF, NITRO_AD, NITRO_AD_PER_DAY, NITRO_PACK, LOSS_RES_SHARE, LOSS_GRACE_STREAK, WHEEL, WHEEL_FREE, WHEEL_ADS, CAPSULE_PACK, CAPSULES_PER_MISSION, DYN_PACK, TORP_PACK, TORP_SHOTS, DIM } from './config.js';
 
 const $ = s => document.querySelector(s);
 const DEBUG = new URLSearchParams(location.search).has('debug') || window.__FORCE_DEBUG === true; // отладочная сборка включает панель сама
@@ -89,6 +89,34 @@ function dynHud() {
   $('#dynBtn').disabled = save.dynamite <= 0 || (!g.canDynamite() && g.demoWait !== 'dyn');
 }
 
+// ---------- Торпеды (ковчег) ----------
+// Одна кнопка: сначала включает торпедный отсек (тратит залп из запаса), потом стреляет «Пли!» по пентамино.
+$('#torpBtn .ic').innerHTML = ICONS.torpedo;
+function useTorpedo() {
+  const g = game;
+  if (!g || g.act !== 2) return;
+  if (g.torp) { if (g.fire()) { $('#torpBtn').classList.remove('intro'); haptic('intercept'); } return; }
+  if (save.torpedoes <= 0) return;
+  if (g.demoWait === 'torp') endDemo();
+  if (!g.startTorpedoes()) return;
+  save.torpedoes--;
+  save.torpUsed = (save.torpUsed || 0) + 1;
+  persist();
+}
+$('#torpBtn').addEventListener('pointerdown', e => { e.preventDefault(); useTorpedo(); });
+window.addEventListener('keydown', e => { if (e.code === 'KeyF') useTorpedo(); });
+function torpHud() {
+  const g = game, on = g && g.act === 2 && !g.isTutorial && !g.endless && (save.torpedoes > 0 || g.torp);
+  const b = $('#torpBtn');
+  b.classList.toggle('hidden', !on);
+  if (!on) return;
+  const armed = !!g.torp;
+  b.classList.toggle('armed', armed);
+  $('#torpCount').textContent = armed ? g.torp.shots : save.torpedoes;
+  b.classList.toggle('ready', armed && g.canFire());
+  b.disabled = g.demoWait === 'torp' ? false : armed ? !g.canFire() : (save.torpedoes <= 0 || !g.canTorpedo());
+}
+
 // ---------- Знакомство с расходниками: единый формат ----------
 // Всё замирает, кнопка расходника мигает, над стаканом табличка со стрелкой. Пауза и подсказки отключены;
 // игра идёт дальше только после нажатия на эту кнопку. Начинается лишь в затишье — без катаклизмов.
@@ -122,6 +150,16 @@ function dynIntro() {
   save.dynamite++;
   persist();
   startDemo('dyn', '#dynBtn', 'dynamite', 'Стакан забивается — пора рвануть!', 'Держи динамит. Жми на мигающую шашку.');
+}
+
+// Торпеды: в ковчеге со второй миссии, когда падает первое пентамино. Залп в подарок.
+function torpIntro() {
+  const g = game;
+  if (!calm(g) || g.act !== 2 || save.torpGift || save.mission < 1 || g.piece?.cells.length !== 5 || g.piece.y < HIDDEN) return;
+  save.torpGift = true;
+  save.torpedoes++;
+  persist();
+  startDemo('torp', '#torpBtn', 'torpedo', 'Пентамино на подходе — торпеды к бою!', `Держи залп: ${TORP_SHOTS} торпед. Жми на мигающую кнопку, а потом «Пли!», когда падает пентамино: от него останется кусок поменьше.`);
 }
 
 // Азот: со второй миссии, когда стакан впервые заполнен на треть. Если капсул нет — одна в подарок.
@@ -170,8 +208,10 @@ function frame(now) {
     if (game.boosted && game.state === 'play') coach('boost');
     nitroHud();
     dynHud();
+    torpHud();
     nitroIntro();
     dynIntro();
+    torpIntro();
     setMusicIntensity(game.pressure);
     tip();
     document.body.classList.toggle('morphing', game.morphing);
@@ -439,6 +479,7 @@ function renderStock() {
     <div class="stk"><span class="si">${ICONS.nitro}</span><b>${save.nitro}</b><small>азот</small></div>
     <div class="stk"><span class="si">${ICONS.capsule}</span><b>${save.capsules}</b><small>капсулы</small></div>
     ${save.dynGift ? `<div class="stk"><span class="si">${ICONS.dynamite}</span><b>${save.dynamite}</b><small>динамит</small></div>` : ''}
+    ${isArk() && (save.torpGift || save.torpedoes) ? `<div class="stk"><span class="si">${ICONS.torpedo}</span><b>${save.torpedoes}</b><small>торпеды</small></div>` : ''}
     <button class="stk stk-btn" id="sWheel"><span class="si">${ICONS.wheel}</span><small>колесо</small>${st.free > 0 ? '<i class="dot"></i>' : ''}</button>
     <button class="stk stk-btn" id="sShop"><span class="si">${ICONS.shop}</span><small>магазин</small></button>`;
   $('#sWheel').addEventListener('click', () => { sfx('click'); showWheel(showReady); });
@@ -456,6 +497,7 @@ const PRIZE = {
   nitro: { icon: 'nitro', color: '#a8e6ff', name: n => `азот ×${n}` },
   cap: { icon: 'capsule', color: '#d9c6ff', name: n => `капсула времени ×${n}` },
   dyn: { icon: 'dynamite', color: '#ffb3b3', name: n => `динамит ×${n}` },
+  torp: { icon: 'torpedo', color: '#cfe0ea', name: n => `торпедный залп ×${n}` },
 };
 
 function wheelSVG() {
@@ -510,6 +552,7 @@ function spin(back) {
     if (w.t === 'nitro') save.nitro += w.n;
     if (w.t === 'cap') save.capsules += w.n;
     if (w.t === 'dyn') { save.dynamite += w.n; save.dynGift = true; }
+    if (w.t === 'torp') save.torpedoes += w.n;
     persist();
     if (wheelState().free + wheelState().ads <= 0) { meta.adFreeDay = todayStr(); persistMeta(); }
     sfx(w.jackpot ? 'win' : 'build');
@@ -527,10 +570,12 @@ function showShop(back) {
       <span title="Азот">${ICONS.nitro}<b>${save.nitro}</b><small>азот</small></span>
       <span title="Капсулы времени">${ICONS.capsule}<b>${save.capsules}</b><small>капсулы</small></span>
       <span title="Динамит">${ICONS.dynamite}<b>${save.dynamite}</b><small>динамит</small></span>
+      <span title="Торпедные залпы">${ICONS.torpedo}<b>${save.torpedoes}</b><small>торпеды</small></span>
     </div>
     <div class="shop">
       <div class="item"><span class="ni">${ICONS.nitro}</span><span><b>Азот ×${NITRO_AD}</b><small>за рекламу · ${left} из ${NITRO_AD_PER_DAY} сегодня</small></span><button class="btn small ad" id="bNAd" ${left > 0 ? '' : 'disabled'}>Смотреть</button></div>
       <div class="item"><span class="ni">${ICONS.nitro}</span><span><b>Азот ×${NITRO_PACK}</b><small>пак</small></span><button class="btn small" id="bNPack">Купить</button></div>
+      <div class="item"><span class="ni">${ICONS.torpedo}</span><span><b>Торпедные залпы ×${TORP_PACK}</b><small>по ${TORP_SHOTS} торпед против пентамино, в ковчеге</small></span><button class="btn small" id="bTPack">Купить</button></div>
       <div class="item"><span class="ni">${ICONS.dynamite}</span><span><b>Динамит ×${DYN_PACK}</b><small>расчистить стакан, когда прижало</small></span><button class="btn small" id="bDPack">Купить</button></div>
       <div class="item"><span class="ni">${ICONS.capsule}</span><span><b>Капсулы времени ×${CAPSULE_PACK}</b><small>отмена проигрыша без рекламы</small></span><button class="btn small" id="bCPack">Купить</button></div>
       <div class="item"><span class="ni">${ICONS.pause}</span><span><b>Без обязательной рекламы</b><small>навсегда. Ролики за награды остаются — по твоему желанию</small></span>${meta.noAds ? '<span class="maxed">Куплено</span>' : '<button class="btn small" id="bNoAds">Купить</button>'}</div>
@@ -543,6 +588,7 @@ function showShop(back) {
     on('#bNPack', () => buy('', () => { save.nitro += NITRO_PACK; }));
     on('#bCPack', () => buy('', () => { save.capsules += CAPSULE_PACK; }));
     on('#bDPack', () => buy('', () => { save.dynamite += DYN_PACK; save.dynGift = true; }));
+    on('#bTPack', () => buy('', () => { save.torpedoes += TORP_PACK; }));
     on('#bNoAds', () => buy('', () => { meta.noAds = true; }));
   });
 }
@@ -856,6 +902,7 @@ function showHelp() {
       <li>Во время <b>гравитационной аномалии</b> фигура может перестроиться на лету. Пока она дрожит, она не падает и не прилипает, а кнопки вниз не работают.</li>
       <li><b>Проигрыш</b> на «Нормально» выводит из строя одну защиту на следующую миссию, на «Сложно» ещё и забирает 10% ресурсов на ремонт. Капсула времени отменяет проигрыш вместе с последствиями. Третий проигрыш подряд — без последствий.</li>
       <li><b>Жидкий азот</b> (снежинка вверху, клавиша N): 30 секунд фигуры падают в 1,6 раза медленнее. На сдвиги вбок и метеориты не действует. Азот выпадает на колесе фортуны, его дают за рекламу и продают в магазине.</li>
+      <li><b>Торпеды</b> (ковчег, клавиша F): кнопка включает залп из ${TORP_SHOTS} торпед, потом она же — «Пли!», когда падает пентамино. От фигуры остаётся кусок из 2–4 клеток, а иногда она разлетается в щепки.</li>
       <li><b>Динамит</b> (красная шашка вверху, клавиша T): падает на самую высокую кучу и через 5 секунд взрывает всё в радиусе двух клеток, а иногда и трёх — как повезёт. Очков за взорванное нет, зато линии, сложившиеся после обвала, засчитываются. На поле — одна шашка за раз, в рытье не работает.</li>
       <li><b>Тревога</b> растёт, пока ты не собираешь линии. Чем она выше, тем чаще катаклизмы и быстрее падают фигуры, а за отметкой 70% катаклизмы ещё и сильнее. Линия снимает тревогу, но линия под ×2 — вдвое слабее.</li>
       <li>Собери нужное число линий, получи ресурсы и строй защиту: она ослабляет катаклизмы.</li>
@@ -1220,7 +1267,7 @@ if (DEBUG) {
       <div class="dbg-head"><b>Отладка</b> · ${isArk() ? 'Акт II' : 'Акт I'}, миссия ${save.mission + 1}, ресурсы ${save.res}</div>
       <div class="dbg-sec"><i>Акты</i>${B('a1new', 'Акт I с нуля')}${B('a1done', 'Акт I: бункер готов')}${B('a2new', 'Акт II с нуля')}${B('a2done', 'Акт II: ковчег готов')}</div>
       <div class="dbg-sec"><i>Миссия</i>${B('m-5', '−5')}${B('m-1', '−1')}${B('m+1', '+1')}${B('m+5', '+5')}${B('m15', '№16')}${B('m20', '№21')}</div>
-      <div class="dbg-sec"><i>Запасы</i>${B('res', '+1000 рес.')}${B('nit', '+5 азота')}${B('cap', '+5 капсул')}${B('dyn', '+5 динамита')}</div>
+      <div class="dbg-sec"><i>Запасы</i>${B('res', '+1000 рес.')}${B('nit', '+5 азота')}${B('cap', '+5 капсул')}${B('dyn', '+5 динамита')}${B('torp', '+5 торпед')}</div>
       <div class="dbg-sec"><i>Знакомства</i>${B('intro', 'Сбросить знакомства и подсказки')}${B('ad', 'Принуд. реклама')}</div>
       ${game ? `<div class="dbg-sec"><i>В игре</i>${B('win', 'Почти победа')}${B('fill', 'Забить стакан наполовину')}${threats.map(k => B('cat:' + k, CAT_INFO[k].name)).join('')}</div>` : ''}`;
   };
@@ -1243,7 +1290,8 @@ if (DEBUG) {
     if (k === 'nit') { save.nitro += 5; persist(); render(); return; }
     if (k === 'cap') { save.capsules += 5; persist(); render(); return; }
     if (k === 'dyn') { save.dynamite += 5; save.dynGift = true; persist(); render(); return; }
-    if (k === 'intro') { Object.assign(save, { seen: [], dynGift: false, nitroIntro: false, capGift: false }); persist(); render(); return; }
+    if (k === 'torp') { save.torpedoes += 5; persist(); render(); return; }
+    if (k === 'intro') { Object.assign(save, { seen: [], dynGift: false, nitroIntro: false, capGift: false, torpGift: false }); persist(); render(); return; }
     if (k === 'ad') { Object.assign(meta, { playedCount: 99, sinceForced: 99, lastForced: 0, adCredits: 0, adDebt: 0, amnestyUntil: 0, adFreeDay: '', purchaseDay: '', noAds: false }); persistMeta(); p.classList.add('hidden'); leaveGame(); afterMission(showMenu); return; }
     if (!game) return;
     if (k === 'win') { game.lines = game.target - 1; return; }

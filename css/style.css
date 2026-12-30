@@ -422,3 +422,17 @@ body:has(#dynDemo:not(.hidden)) #nitroBtn { position: relative; z-index: 36; }
 .diff-hint { min-height: 2.6em; display: flex; align-items: center; justify-content: center; line-height: 1.3; }
 
 body.theme-ark { background: radial-gradient(120% 80% at 50% 0%, #1f5f78 0%, #10283f 55%, #070f1b 100%) fixed; }
+
+/* Торпеды: в строке тревоги рядом с динамитом; включённый отсек превращает кнопку в «ПЛИ!» */
+.icon-btn.torp { position: relative; flex: 0 0 auto; width: 46px; height: 34px; border-radius: 12px; background: #d6e4ec; margin-left: 4px; }
+.icon-btn.torp .ic svg { width: 24px; height: 24px; display: block; }
+.icon-btn.torp b { position: absolute; right: -6px; top: -8px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--ink); color: #cfe0ea; font-size: 12px; line-height: 20px; }
+.icon-btn.torp em { display: none; font-style: normal; font-weight: 900; font-size: 13px; letter-spacing: .02em; }
+#alarm .icon-btn.torp.armed { width: 64px; background: #9aa9b4; color: #3a4650; }
+.icon-btn.torp.armed .ic { display: none; }
+#alarm .icon-btn.torp.armed em { display: block; visibility: visible; color: inherit; font-size: 14px; }
+#alarm .icon-btn.torp.armed.ready { background: #ff5a5f; color: #fff; animation: fireBlink .35s ease-in-out infinite alternate; }
+@keyframes fireBlink { from { transform: scale(1); box-shadow: 0 3px 0 var(--ink); } to { transform: scale(1.12); box-shadow: 0 3px 0 var(--ink), 0 0 14px #ff5a5f; } }
+.icon-btn.torp:disabled { opacity: .5; }
+.icon-btn.torp.intro { animation: nitroBlink .45s ease-in-out infinite alternate; }
+body:has(#dynDemo:not(.hidden)) #torpBtn { position: relative; z-index: 36; }

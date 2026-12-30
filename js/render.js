@@ -712,6 +712,14 @@ export class Renderer {
     ctx.globalAlpha = 1;
     ctx.restore();
 
+    if (g.torpShot && g.torpShot.cx !== undefined) { // торпеда в полёте: серое тело, красная головная часть
+      const sh = g.torpShot, x = fx + sh.cx * s, y = py(sh.cy);
+      ctx.save(); ctx.translate(x, y);
+      ctx.fillStyle = '#8fa3b3'; ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1.5, s * 0.06);
+      ctx.scale(1.5, 1.5); ctx.beginPath(); ctx.ellipse(0, s * 0.25, s * 0.16, s * 0.42, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ff5a5f'; ctx.beginPath(); ctx.ellipse(0, -s * 0.05, s * 0.16, s * 0.14, 0, Math.PI, 0); ctx.fill();
+      ctx.restore();
+    }
     if (m.jaw) this.drawJaw(t, m.jaw, fx + m.jaw.x * s, py(m.jaw.y));
     if (m.crack) this.drawCrack(m.crack, fx + m.crack.x * s, py(m.crack.y));
 

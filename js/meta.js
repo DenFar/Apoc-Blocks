@@ -39,7 +39,7 @@ export const costsFor = act => (act === 2 ? ARK_COSTS : COSTS);
 export const MAX_LVL = 3;
 
 export function defaults() {
-  return { act: 1, bunker: null, res: 0, mission: 0, modules: { shield: 0, stab: 0, drain: 0, net: 0, anchor: 0 }, best: 0, pure: true, tutorialRewarded: false, diff: 'normal', hardOnly: true, nitro: 0, nitroDay: '', nitroAds: 0, nitroUsed: 0, capsulesUsed: 0, ach: [], diffsUsed: [], damaged: null, lossStreak: 0, capsules: 0, dynamite: 0, dynGift: false, nitroIntro: false, capGift: false, dynUsed: 0, seen: [], met: [], digBest: 0, digTotal: 0 };
+  return { act: 1, bunker: null, res: 0, mission: 0, modules: { shield: 0, stab: 0, drain: 0, net: 0, anchor: 0 }, best: 0, pure: true, tutorialRewarded: false, diff: 'normal', hardOnly: true, nitro: 0, nitroDay: '', nitroAds: 0, nitroUsed: 0, capsulesUsed: 0, ach: [], diffsUsed: [], damaged: null, lossStreak: 0, capsules: 0, dynamite: 0, torpedoes: 0, torpGift: false, dynGift: false, nitroIntro: false, capGift: false, dynUsed: 0, seen: [], met: [], digBest: 0, digTotal: 0 };
 }
 
 function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }

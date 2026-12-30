@@ -170,6 +170,9 @@ export function sfx(name) {
     case 'tick': tone(1250, 0.04, 'square', 0.06); break;
     case 'boom': noise(1.4, 0.9, 'lowpass', 900, 0, 60, 0.002); tone(70, 0.9, 'sine', 0.5, 28); noise(0.25, 0.5, 'bandpass', 1800); break;
     case 'nitroEnd': tone(1200, 0.25, 'triangle', 0.06, 500); break;
+    case 'torpArm': tone(300, 0.15, 'square', 0.08, 600); tone(600, 0.15, 'square', 0.08, 900, 0.15); break;
+    case 'torpFire': noise(0.4, 0.3, 'lowpass', 900, 0, 200, 0.02); tone(180, 0.35, 'sawtooth', 0.08, 60); break;
+    case 'torpHit': noise(0.5, 0.6, 'lowpass', 1500, 0, 150, 0.002); tone(90, 0.4, 'sine', 0.3, 40); break;
     case 'click': tone(520, 0.05, 'triangle', 0.08); break;
     case 'build': [392, 523, 659].forEach((f, i) => tone(f, 0.12, 'square', 0.07, null, i * 0.07)); noise(0.15, 0.2, 'bandpass', 1500); break;
   }
