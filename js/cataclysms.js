@@ -1,6 +1,6 @@
 // Катаклизмы акта I. У каждого: предупреждение (warn, сек) → активная фаза.
 // Во время активной фазы и 4 секунды после неё очки за линии удваиваются.
-import { HIDDEN, GARBAGE, METEOR, DIM, ICE, DYN } from './config.js';
+import { HIDDEN, GARBAGE, METEOR, DIM, ICE, DYN, MINE } from './config.js';
 import * as B from './board.js';
 
 export const CAT_INFO = {
@@ -114,11 +114,11 @@ function freeze(g, n) {
   for (let x = 0; x < DIM.W; x++) for (let y = HIDDEN; y < DIM.HT; y++) {
     const v = g.grid[y][x];
     if (!v) continue;
-    if (v < ICE && v !== DYN) top.push([x, y]);
+    if (v < ICE && v !== DYN && v !== MINE) top.push([x, y]);
     break;
   }
   const more = [];
-  for (let y = HIDDEN; y < DIM.HT; y++) for (let x = 0; x < DIM.W; x++) { const v = g.grid[y][x]; if (v && v < ICE && v !== DYN) more.push([x, y]); }
+  for (let y = HIDDEN; y < DIM.HT; y++) for (let x = 0; x < DIM.W; x++) { const v = g.grid[y][x]; if (v && v < ICE && v !== DYN && v !== MINE) more.push([x, y]); }
   const cells = [...shuffle(top), ...shuffle(more.filter(c => !top.some(t => t[0] === c[0] && t[1] === c[1])))].slice(0, n);
   for (const [x, y] of cells) {
     g.grid[y][x] += ICE;

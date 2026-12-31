@@ -1,5 +1,5 @@
 // Мультяшная отрисовка стакана на canvas.
-import { HIDDEN, COLORS, GARBAGE, METEOR, DYN, DIM, ICE } from './config.js';
+import { HIDDEN, COLORS, GARBAGE, METEOR, DYN, MINE, DIM, ICE } from './config.js';
 import { SHAPES } from './pieces.js';
 import { CAT_INFO } from './cataclysms.js';
 
@@ -23,6 +23,23 @@ function shade(hex, amt) {
 }
 
 export function drawCell(ctx, x, y, s, ci, alpha = 1) {
+  if (ci === MINE) { // глубинная мина: тёмный шар с шипами и красным огоньком
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const cx = x + s / 2, cy = y + s / 2, r = s * 0.3;
+    ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1.5, s * 0.07); ctx.lineCap = 'round';
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); ctx.lineTo(cx + Math.cos(a) * s * 0.47, cy + Math.sin(a) * s * 0.47); ctx.stroke(); }
+    ctx.fillStyle = '#d9a441';
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * s * 0.47, cy + Math.sin(a) * s * 0.47, s * 0.05, 0, Math.PI * 2); ctx.fill(); }
+    const gr = ctx.createRadialGradient(cx - r * 0.4, cy - r * 0.4, r * 0.1, cx, cy, r);
+    gr.addColorStop(0, '#6f7f8c'); gr.addColorStop(1, '#2a333b');
+    ctx.fillStyle = gr;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ff5a32';
+    ctx.beginPath(); ctx.arc(cx, cy, s * 0.07, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    return;
+  }
   if (ci >= ICE) { // замёрзшая клетка: свой цвет подо льдом, сверху голубая корка с бликом и трещинкой
     drawCell(ctx, x, y, s, ci - ICE, alpha);
     ctx.save();
@@ -582,13 +599,18 @@ export class Renderer {
     const dy = g.dyn;
     if (dy && g.state !== 'over' && g.state !== 'won') {
       const x0 = fx + dy.x * s, y0 = py(dy.y);
-      if (dy.state === 'fall') drawCell(ctx, x0, y0, s, DYN);
+      if (dy.kind === 'mine') { // мина: всплывает полупрозрачной, в гнезде мигает огонёк; отсчёт запасного фитиля
+        if (dy.state === 'rise') drawCell(ctx, x0, y0, s, MINE, 0.75);
+        else if (Math.floor(t * 4) % 2) { ctx.fillStyle = 'rgba(255,90,50,0.35)'; ctx.beginPath(); ctx.arc(x0 + s / 2, y0 + s / 2, s * 0.55, 0, Math.PI * 2); ctx.fill(); }
+      } else if (dy.state === 'fall') drawCell(ctx, x0, y0, s, DYN);
       ctx.save();
+      if (dy.kind !== 'mine') {
       ctx.strokeStyle = INK; ctx.lineWidth = Math.max(2, s * 0.09); ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(x0 + s * 0.5, y0 + s * 0.08); ctx.quadraticCurveTo(x0 + s * 0.48, y0 - s * 0.2, x0 + s * 0.68, y0 - s * 0.26); ctx.stroke();
       const fl = 0.7 + 0.3 * Math.sin(t * 40);
       ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(x0 + s * 0.7, y0 - s * 0.28, s * 0.13 * fl, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ff5a32'; ctx.beginPath(); ctx.arc(x0 + s * 0.7, y0 - s * 0.28, s * 0.06, 0, Math.PI * 2); ctx.fill();
+      }
       const n = Math.max(1, Math.ceil(dy.fuse));
       ctx.font = `900 ${Math.round(s * (0.7 + 0.15 * (1 - (dy.fuse % 1))))}px system-ui, -apple-system, Roboto, sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';

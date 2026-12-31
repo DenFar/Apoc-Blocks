@@ -436,3 +436,5 @@ body.theme-ark { background: radial-gradient(120% 80% at 50% 0%, #1f5f78 0%, #10
 .icon-btn.torp:disabled { opacity: .5; }
 .icon-btn.torp.intro { animation: nitroBlink .45s ease-in-out infinite alternate; }
 body:has(#dynDemo:not(.hidden)) #torpBtn { position: relative; z-index: 36; }
+
+.icon-btn.dyn.mine { background: #c9d6dd; }

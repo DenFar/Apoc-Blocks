@@ -1,5 +1,5 @@
 // Одна партия (миссия): стакан, падающая фигура, очки, катаклизмы.
-import { HIDDEN, DIM, DIFF, ICE, ACT2_LEVEL, ACT2_LEVEL_EASY, TORP_SHOTS, TORP_OUTCOME, DYN, DYN_FUSE, DYN_R, DYN_R_BIG, DYN_BIG_CHANCE, DYN_FALL, NITRO_SEC, NITRO_SLOW, NITRO_FADE_STEP, NITRO_MIN_SEC, NITRO_RECOVER_ROWS } from './config.js';
+import { HIDDEN, DIM, DIFF, ICE, MINE, MINE_FUSE, MINE_RISE, ACT2_LEVEL, ACT2_LEVEL_EASY, TORP_SHOTS, TORP_OUTCOME, DYN, DYN_FUSE, DYN_R, DYN_R_BIG, DYN_BIG_CHANCE, DYN_FALL, NITRO_SEC, NITRO_SLOW, NITRO_FADE_STEP, NITRO_MIN_SEC, NITRO_RECOVER_ROWS } from './config.js';
 import * as B from './board.js';
 import { SHAPES, rotateCW, bounds, normalize, Randomizer } from './pieces.js';
 import { CataclysmManager } from './cataclysms.js';
@@ -120,6 +120,21 @@ export class Game {
       const n = this.blastCount(x, y - 1, DYN_R) + (DIM.HT - y) * 0.01;
       if (n > most + 1e-9) { most = n; best = [x]; } else if (Math.abs(n - most) < 1e-9) best.push(x);
     }
+    if (this.act === 2) { // ковчег: глубинная мина всплывает снизу туда, где взрыв снесёт больше всего
+      let mBest = [], mMost = -1;
+      for (let x = 0; x < DIM.W; x++) {
+        const ry = this.mineRest(x);
+        if (ry < HIDDEN) continue;
+        const n = this.blastCount(x, ry, DYN_R, true);
+        if (n > mMost) { mMost = n; mBest = [x]; } else if (n === mMost) mBest.push(x);
+      }
+      if (!mBest.length) return false;
+      const x = mBest[Math.floor(Math.random() * mBest.length)];
+      this.dyn = { kind: 'mine', x, y: DIM.HT + 0.5, rest: this.mineRest(x), state: 'rise', fuse: MINE_FUSE, tick: MINE_FUSE, demo };
+      if (demo) this.dynDemo = true;
+      this.sfx('mineRise');
+      return true;
+    }
     const pick = best[Math.floor(Math.random() * best.length)];
     const x = demo ? pick : Math.max(0, Math.min(DIM.W - 1, pick + Math.floor(Math.random() * 3) - 1));
     this.dyn = { x, y: 0, state: 'fall', fuse: DYN_FUSE, tick: DYN_FUSE, demo };
@@ -139,14 +154,27 @@ export class Game {
   }
 
   // Взрыв направленный: шашка лежит сверху, поэтому центр уходит вглубь кучи.
-  blastCenter(y, R) { return Math.min(DIM.HT - 1, y + R - 1); }
-  blastCount(x, y, R) {
-    const cy0 = this.blastCenter(y, R);
+  blastCenter(y, R, mine = false) { return mine ? y : Math.min(DIM.HT - 1, y + R - 1); } // мина рвётся там, где стоит
+  // Где остановится всплывающая мина: проходит сквозь кучу снизу, а дальше — под первый навес
+  // (сама находит дыры) или, если навеса нет, на поверхность кучи.
+  mineRest(x) {
+    let y = DIM.HT - 1;
+    while (y >= HIDDEN && this.grid[y][x]) y--;
+    while (y - 1 >= HIDDEN && !this.grid[y - 1][x]) y--;
+    if (y - 1 < HIDDEN) { // навеса нет — колонка пуста до верха: держимся на поверхности кучи
+      y = HIDDEN;
+      while (y < DIM.HT && !this.grid[y][x]) y++;
+      y--;
+    }
+    return y;
+  }
+  blastCount(x, y, R, mine = false) {
+    const cy0 = this.blastCenter(y, R, mine);
     let n = 0;
     for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
       if (dx * dx + dy * dy > R * R) continue;
       const cx = x + dx, cy = cy0 + dy;
-      if (cx >= 0 && cx < DIM.W && cy >= HIDDEN && cy < DIM.HT && this.grid[cy][cx] && this.grid[cy][cx] !== DYN) n++;
+      if (cx >= 0 && cx < DIM.W && cy >= HIDDEN && cy < DIM.HT && this.grid[cy][cx] && this.grid[cy][cx] !== DYN && this.grid[cy][cx] !== MINE) n++;
     }
     return n;
   }
@@ -205,6 +233,19 @@ export class Game {
     if (d.state === 'set') d.fuse -= dt; // отсчёт идёт, только когда шашка легла на кучу — в воздухе она не рвётся
     if (d.fuse < d.tick - 1) { d.tick = Math.ceil(d.fuse); if (d.fuse > 0) this.sfx('tick'); }
     if (Math.random() < dt * 30) this.particles.push({ x: d.x + 0.62 + (Math.random() - 0.5) * 0.2, y: Math.floor(d.y) + 0.05, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 3, life: 0.35, max: 0.35, color: Math.random() < 0.5 ? '#ffd166' : '#ff8a3d', size: 0.08 });
+    if (d.state === 'rise') { // мина всплывает: сквозь кучу, как призрак, до своего места
+      if (!this.grid[d.rest] || this.grid[d.rest][d.x]) d.rest = this.mineRest(d.x); // место заняли — ищем заново
+      d.y = Math.max(d.rest, d.y - dt * MINE_RISE);
+      if (Math.random() < dt * 20) this.particles.push({ bubble: true, x: d.x + 0.3 + Math.random() * 0.4, y: d.y + 0.8, vx: 0, vy: -1, grav: -0.5, life: 0.6, max: 0.6, size: 0.06 + Math.random() * 0.05, ph: Math.random() * 6 });
+      if (d.y <= d.rest) {
+        if (d.rest < HIDDEN || this.pieceAt(d.x, d.rest)) return; // ждём, пока фигура уйдёт с её клетки
+        this.grid[d.rest][d.x] = MINE;
+        d.state = 'set';
+        d.y = d.rest;
+        this.sfx('thud');
+      }
+      return;
+    }
     if (d.state === 'fall') {
       let cy = Math.floor(d.y);
       while (cy >= 0 && this.grid[cy] && this.grid[cy][d.x]) cy--; // под ней что-то прилипло — приподнимаем
@@ -223,7 +264,8 @@ export class Game {
     } else {
       // Землетрясение, гравитация и выброс снизу двигают клетки — ищем, где шашка теперь.
       let found = null;
-      for (let y = 0; y < DIM.HT && !found; y++) for (let x = 0; x < DIM.W; x++) if (this.grid[y][x] === DYN) { found = [x, y]; break; }
+      const cellV = d.kind === 'mine' ? MINE : DYN;
+      for (let y = 0; y < DIM.HT && !found; y++) for (let x = 0; x < DIM.W; x++) if (this.grid[y][x] === cellV) { found = [x, y]; break; }
       if (!found) { this.dyn = null; this.addText(DIM.W / 2, HIDDEN + 2, 'Фитиль погас', '#cfd3dc'); return; }
       [d.x, d.y] = found;
     }
@@ -233,8 +275,9 @@ export class Game {
   explode(x, y) {
     let n = 0;
     const big = this.dyn?.demo || Math.random() < DYN_BIG_CHANCE, R = big ? DYN_R_BIG : DYN_R; // до последнего неизвестно, как рванёт
-    if (this.grid[y]?.[x] === DYN) { this.grid[y][x] = 0; n++; }
-    y = this.blastCenter(y, R); // направленный заряд: бьёт вглубь кучи, а не в воздух
+    const mine = this.dyn?.kind === 'mine';
+    if (this.grid[y]?.[x] === DYN || this.grid[y]?.[x] === MINE) { this.grid[y][x] = 0; n++; }
+    y = this.blastCenter(y, R, mine); // динамит — направленный заряд вглубь кучи, мина рвётся на месте
     for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
       if (dx * dx + dy * dy > R * R) continue;
       const cx = x + dx, cy = y + dy;
@@ -390,6 +433,16 @@ export class Game {
     const p = this.piece;
     B.merge(this.grid, p.cells, p.x, p.y, p.color);
     this.sfx('lock');
+    // Фигуру положили прямо на глубинную мину — придавили, и она рванула вместе с фигурой.
+    const md = this.dyn;
+    if (md && md.kind === 'mine' && md.state === 'set' && p.cells.some(([cx, cy]) => p.x + cx === md.x && p.y + cy === md.y - 1)) {
+      this.piece = null;
+      this.addText(md.x + 0.5, md.y - 1, 'Придавил!', '#ffd166');
+      this.explode(md.x, md.y);
+      if (B.hiddenFilled(this.grid)) return this.gameOver();
+      this.spawn();
+      return;
+    }
     if (this.act === 2) { // ковчег: из-под вставшей фигуры поднимаются пузырьки
       for (const [cx, cy] of p.cells) for (let i = 0; i < 2; i++) {
         const life = 0.7 + Math.random() * 0.6;

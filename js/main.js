@@ -83,6 +83,8 @@ function dynHud() {
   const g = game, on = g && !g.isTutorial && !g.endless && (save.dynamite > 0 || g.dyn);
   $('#dynBtn').classList.toggle('hidden', !on);
   if (!on) return;
+  const ic = g.act === 2 ? 'mine' : 'dynamite'; // в ковчеге тот же запас — глубинные мины
+  if ($('#dynBtn').dataset.ic !== ic) { $('#dynBtn').dataset.ic = ic; $('#dynBtn .ic').innerHTML = ICONS[ic]; $('#dynBtn').classList.toggle('mine', ic === 'mine'); }
   $('#dynCount').textContent = save.dynamite;
   $('#dynTime').textContent = g.dyn ? Math.max(1, Math.ceil(g.dyn.fuse)) + 'с' : '';
   $('#dynBtn').classList.toggle('active', !!g.dyn);
@@ -149,7 +151,8 @@ function dynIntro() {
   save.dynGift = true;
   save.dynamite++;
   persist();
-  startDemo('dyn', '#dynBtn', 'dynamite', 'Стакан забивается — пора рвануть!', 'Держи динамит. Жми на мигающую шашку.');
+  if (isArk()) startDemo('dyn', '#dynBtn', 'mine', 'Тесно? Выпускай глубинную мину!', 'Она всплывёт туда, где рванёт сильнее всего: под навес или на поверхность кучи. Придави её фигурой — или подожди 8 секунд. Жми на мигающую мину.');
+  else startDemo('dyn', '#dynBtn', 'dynamite', 'Стакан забивается — пора рвануть!', 'Держи динамит. Жми на мигающую шашку.');
 }
 
 // Торпеды: в ковчеге со второй миссии, когда падает первое пентамино. Залп в подарок.
@@ -478,7 +481,7 @@ function renderStock() {
   $('#stock').innerHTML = `
     <div class="stk"><span class="si">${ICONS.nitro}</span><b>${save.nitro}</b><small>азот</small></div>
     <div class="stk"><span class="si">${ICONS.capsule}</span><b>${save.capsules}</b><small>капсулы</small></div>
-    ${save.dynGift ? `<div class="stk"><span class="si">${ICONS.dynamite}</span><b>${save.dynamite}</b><small>динамит</small></div>` : ''}
+    ${save.dynGift ? `<div class="stk"><span class="si">${ICONS[isArk() ? 'mine' : 'dynamite']}</span><b>${save.dynamite}</b><small>${isArk() ? 'мины' : 'динамит'}</small></div>` : ''}
     ${isArk() && (save.torpGift || save.torpedoes) ? `<div class="stk"><span class="si">${ICONS.torpedo}</span><b>${save.torpedoes}</b><small>торпеды</small></div>` : ''}
     <button class="stk stk-btn" id="sWheel"><span class="si">${ICONS.wheel}</span><small>колесо</small>${st.free > 0 ? '<i class="dot"></i>' : ''}</button>
     <button class="stk stk-btn" id="sShop"><span class="si">${ICONS.shop}</span><small>магазин</small></button>`;
@@ -496,7 +499,7 @@ const PRIZE = {
   res: { icon: 'res', color: '#ffb85c', name: n => `${n} ресурсов` },
   nitro: { icon: 'nitro', color: '#a8e6ff', name: n => `азот ×${n}` },
   cap: { icon: 'capsule', color: '#d9c6ff', name: n => `капсула времени ×${n}` },
-  dyn: { icon: 'dynamite', color: '#ffb3b3', name: n => `динамит ×${n}` },
+  dyn: { icon: 'dynamite', color: '#ffb3b3', name: n => (isArk() ? `глубинная мина ×${n}` : `динамит ×${n}`) },
   torp: { icon: 'torpedo', color: '#cfe0ea', name: n => `торпедный залп ×${n}` },
 };
 
@@ -569,14 +572,14 @@ function showShop(back) {
     <div class="stock-row">
       <span title="Азот">${ICONS.nitro}<b>${save.nitro}</b><small>азот</small></span>
       <span title="Капсулы времени">${ICONS.capsule}<b>${save.capsules}</b><small>капсулы</small></span>
-      <span title="Динамит">${ICONS.dynamite}<b>${save.dynamite}</b><small>динамит</small></span>
+      <span title="Динамит / глубинные мины">${ICONS[isArk() ? 'mine' : 'dynamite']}<b>${save.dynamite}</b><small>${isArk() ? 'мины' : 'динамит'}</small></span>
       <span title="Торпедные залпы">${ICONS.torpedo}<b>${save.torpedoes}</b><small>торпеды</small></span>
     </div>
     <div class="shop">
       <div class="item"><span class="ni">${ICONS.nitro}</span><span><b>Азот ×${NITRO_AD}</b><small>за рекламу · ${left} из ${NITRO_AD_PER_DAY} сегодня</small></span><button class="btn small ad" id="bNAd" ${left > 0 ? '' : 'disabled'}>Смотреть</button></div>
       <div class="item"><span class="ni">${ICONS.nitro}</span><span><b>Азот ×${NITRO_PACK}</b><small>пак</small></span><button class="btn small" id="bNPack">Купить</button></div>
       <div class="item"><span class="ni">${ICONS.torpedo}</span><span><b>Торпедные залпы ×${TORP_PACK}</b><small>по ${TORP_SHOTS} торпед против пентамино, в ковчеге</small></span><button class="btn small" id="bTPack">Купить</button></div>
-      <div class="item"><span class="ni">${ICONS.dynamite}</span><span><b>Динамит ×${DYN_PACK}</b><small>расчистить стакан, когда прижало</small></span><button class="btn small" id="bDPack">Купить</button></div>
+      <div class="item"><span class="ni">${ICONS.dynamite}</span><span><b>Динамит ×${DYN_PACK}</b><small>в ковчеге — глубинные мины · расчистить стакан, когда прижало</small></span><button class="btn small" id="bDPack">Купить</button></div>
       <div class="item"><span class="ni">${ICONS.capsule}</span><span><b>Капсулы времени ×${CAPSULE_PACK}</b><small>отмена проигрыша без рекламы</small></span><button class="btn small" id="bCPack">Купить</button></div>
       <div class="item"><span class="ni">${ICONS.pause}</span><span><b>Без обязательной рекламы</b><small>навсегда. Ролики за награды остаются — по твоему желанию</small></span>${meta.noAds ? '<span class="maxed">Куплено</span>' : '<button class="btn small" id="bNoAds">Купить</button>'}</div>
     </div>
@@ -741,7 +744,7 @@ const ACHS = [
     goal: 50, count: s => s.nitroUsed || 0, done: s => (s.nitroUsed || 0) >= 50 },
   { id: 'big_freeze', name: 'Big Freeze', art: () => dogBigFreezeSVG, desc: 'Использовано 100 капсул жидкого азота — холоднее уже не бывает.',
     goal: 100, count: s => s.nitroUsed || 0, done: s => (s.nitroUsed || 0) >= 100 },
-  { id: 'tnt', name: 'T.N.T.', art: () => dogTntSVG, desc: 'Взорвано 100 шашек динамита.',
+  { id: 'tnt', name: 'T.N.T.', art: () => dogTntSVG, desc: 'Взорвано 100 шашек динамита или глубинных мин.',
     goal: 100, count: s => s.dynUsed || 0, done: s => (s.dynUsed || 0) >= 100 },
   { id: 'ill_be_back', name: "I'll be back", art: () => dogPortalSVG, desc: 'Использовано 100 капсул времени.',
     goal: 100, count: s => s.capsulesUsed || 0, done: s => (s.capsulesUsed || 0) >= 100 },
@@ -902,6 +905,7 @@ function showHelp() {
       <li>Во время <b>гравитационной аномалии</b> фигура может перестроиться на лету. Пока она дрожит, она не падает и не прилипает, а кнопки вниз не работают.</li>
       <li><b>Проигрыш</b> на «Нормально» выводит из строя одну защиту на следующую миссию, на «Сложно» ещё и забирает 10% ресурсов на ремонт. Капсула времени отменяет проигрыш вместе с последствиями. Третий проигрыш подряд — без последствий.</li>
       <li><b>Жидкий азот</b> (снежинка вверху, клавиша N): 30 секунд фигуры падают в 1,6 раза медленнее. На сдвиги вбок и метеориты не действует. Азот выпадает на колесе фортуны, его дают за рекламу и продают в магазине.</li>
+      <li><b>Глубинная мина</b> (ковчег, тот же запас, что и динамит): всплывает снизу сквозь кучу — под первый навес или на её поверхность, туда, где взрыв снесёт больше. Придави её фигурой — рванёт сразу, вместе с фигурой; не придавил — через 8 секунд рванёт сама.</li>
       <li><b>Торпеды</b> (ковчег, клавиша F): кнопка включает залп из ${TORP_SHOTS} торпед, потом она же — «Пли!», когда падает пентамино. От фигуры остаётся кусок из 2–4 клеток, а иногда она разлетается в щепки.</li>
       <li><b>Динамит</b> (красная шашка вверху, клавиша T): падает на самую высокую кучу и через 5 секунд взрывает всё в радиусе двух клеток, а иногда и трёх — как повезёт. Очков за взорванное нет, зато линии, сложившиеся после обвала, засчитываются. На поле — одна шашка за раз, в рытье не работает.</li>
       <li><b>Тревога</b> растёт, пока ты не собираешь линии. Чем она выше, тем чаще катаклизмы и быстрее падают фигуры, а за отметкой 70% катаклизмы ещё и сильнее. Линия снимает тревогу, но линия под ×2 — вдвое слабее.</li>
